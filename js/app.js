@@ -448,6 +448,7 @@
       }).join("") + "</ul>" +
       '<div class="grid3">' + hexCard("本卦", h.lines, h.dong, h.num.ben, h.name.ben) +
       hexCard("互卦", h.hu.lines, 0, h.num.hu, h.name.hu) + hexCard("變卦", h.bian.lines, 0, h.num.bian, h.name.bian) + "</div>" +
+      '<p class="muted meta basis">結論依體用生剋、互卦、變卦與月令旺衰推算（為原書規則的簡化，非原書評分）；經文與白話僅供參照。</p>' +
       '<p class="muted meta">' + esc(res.record_question || "（未填事由）") + " · " + esc(METHOD_LABEL[res.divination.method] || "") + " · " + esc(fmtWhen(res.when)) + "</p></section>";
 
     // ---- 依據（可折疊）----
@@ -607,6 +608,14 @@
     };
   }
 
+  function findRecentSame(q) {
+    var now = Date.now(), key = q.replace(/\s+/g, "");
+    var list = loadLocalHistory().filter(function (r) {
+      return r && r.question && r.question.replace(/\s+/g, "") === key && now - new Date(r.ts).getTime() < 86400000;
+    });
+    list.sort(function (a, b) { return new Date(a.ts) - new Date(b.ts); });
+    return list[0] || null;                                // 最早的一次
+  }
   function loadLocalHistory() { try { return JSON.parse(lsGet(HIST_KEY) || "[]"); } catch (e) { return []; } }
   function saveLocalHistory(list) { lsSet(HIST_KEY, JSON.stringify(list.slice(0, 500))); }
 
@@ -699,10 +708,15 @@
     var got = collect();
     if (!got) { casting = false; return; }
     var question = $("#question").value.trim(), category = $("#category").value;
+    var prev = question ? findRecentSame(question) : null;   // 一事一占：同題 24 小時內再占時提醒
     var res = C.cast(got.divination, got.when, prefs.monthMode, readYing());
     res.record_question = question;
     last = res;
     renderResult(res);
+    if (prev) {
+      var hrs = Math.max(1, Math.round((Date.now() - new Date(prev.ts).getTime()) / 3600000));
+      toast("同一件事 " + hrs + " 小時前已占過（" + (prev.summary && prev.summary.ben || "") + "）。傳統講究一事一占，以第一次為準。", "看上次", function () { openRecord(prev); }, 9000);
+    }
     if (prefs.autosave) {
       var rec = makeRecord(res, question, category);
       saveRecord(rec).then(function () { if (currentView === "history") renderHistory(); })
