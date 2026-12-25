@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#8a3b2e">
+  <meta name="theme-color" content="#8a3226">
   <meta name="description" content="梅花易數線上排盤：時間、數字、字占起卦，體用生剋、月令旺衰、十應，配《周易》卦辭爻辭與彖象。">
   <title>梅花易數排盤</title>
   <!-- 在畫面繪製前套用已儲存的外觀，避免開啟時先閃一下錯誤的顏色 -->
@@ -22,16 +22,17 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="梅花易數">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preload" href="fonts/serif-a.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-view="home">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-logo" viewBox="0 0 32 32"><rect class="lr" width="32" height="32" rx="4"/><g class="lp"><circle cx="16" cy="10" r="4.400"/><circle cx="21.700" cy="14.150" r="4.400"/><circle cx="19.530" cy="20.850" r="4.400"/><circle cx="12.470" cy="20.850" r="4.400"/><circle cx="10.300" cy="14.150" r="4.400"/></g><circle class="lc" cx="16" cy="16" r="2.200"/></symbol></svg>
   <a class="skip" href="#main">跳到主要內容</a>
 
   <header class="top">
     <div class="wrap">
       <div class="toprow">
-        <h1>🌸 梅花易數排盤</h1>
-        <button type="button" id="theme-toggle" class="themebtn" aria-label="切換為深色模式">🌙 深色</button>
+        <h1><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>梅花易數排盤</h1>
       </div>
       <p class="sub">心裡有事，問一卦。依古書推算，用白話回答。</p>
     </div>
@@ -49,7 +50,7 @@
 
   <!-- 新版本彈窗：用原生 <dialog>（自動鎖定焦點、Esc 可關閉、螢幕閱讀器會播報）；按「立即更新」才會重新載入 -->
   <dialog id="update-dialog" aria-labelledby="update-title" aria-describedby="update-msg">
-    <h2 id="update-title">🌸 有新版本可以使用</h2>
+    <h2 id="update-title"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-logo"/></svg>有新版本可以使用</h2>
     <p id="update-msg">更新會重新載入畫面。</p>
     <div class="dlg-actions">
       <button type="button" id="update-now" class="primary">立即更新</button>
@@ -81,7 +82,7 @@
       <label class="field">想問的事（選填）
         <input id="lq-question" type="text" maxlength="100" placeholder="例如：這次投資可以嗎？" autocomplete="off">
       </label>
-      <button type="button" class="primary" id="lq-toss">🎲 擲十二棋</button>
+      <button type="button" class="primary" id="lq-toss">擲十二棋</button>
       <details class="lq-manual">
         <summary>我有實體棋子：手動輸入結果</summary>
         <p class="muted">數一數字面朝上的棋子：寫「上」的有幾顆、寫「中」的有幾顆、寫「下」的有幾顆（各 0 到 4）。</p>
@@ -98,7 +99,7 @@
     <section class="card view" id="view-heluo" hidden>
       <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>河洛理數</h2>
-      <p class="muted">以出生的年、月、日、時排八字，化成「先天卦」與「後天卦」，再推大限、流年、流月、流日。這是看一生運程的方法，不是針對單一問題的占卦。</p>
+      <p class="muted intro">以出生的年、月、日、時排八字，化成「先天卦」與「後天卦」，再推大限、流年、流月、流日。這是看一生運程的方法，不是針對單一問題的占卦。</p>
       <form id="hl-form">
         <div class="row">
           <label class="field">出生日期（西曆）<input type="date" id="hl-date" min="1900-01-01" max="2099-12-31" required></label>
@@ -123,7 +124,7 @@
     <section class="card view" id="view-ziwei" hidden>
       <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>紫微斗數</h2>
-      <p class="muted">以農曆出生的年、月、日、時，把星曜排進十二宮，看性格、際遇與各階段的運。填西曆即可，程式會換成農曆。</p>
+      <p class="muted intro">以農曆出生的年、月、日、時，把星曜排進十二宮，看性格、際遇與各階段的運。填西曆即可，程式會換成農曆。</p>
       <form id="zw-form">
         <div class="row">
           <label class="field">出生日期（西曆）<input type="date" id="zw-date" min="1900-01-01" max="2099-12-31" required></label>
@@ -159,25 +160,55 @@
           <option value="dark">深色</option>
         </select>
       </label>
-      <h3>結果要顯示哪些內容</h3>
-      <p class="muted">勾選要在結果「依據」中顯示的區塊，選擇會記在這個瀏覽器。結論卡一律顯示。</p>
-      <div class="checks" id="prefs-checks"></div>
-      <h3>計算與紀錄</h3>
-      <div class="row">
-        <label>月令算法
+      <label class="chk"><input type="checkbox" data-show="poem" id="pref-poem"> 首頁顯示今日一詩</label>
+      <h3>起卦結果</h3>
+      <fieldset class="modes"><legend class="sr-only">結果要顯示多少</legend>
+        <label><input type="radio" name="pref-mode" value="simple"><span>簡單<small>結論、建議和白話說明</small></span></label>
+        <label><input type="radio" name="pref-mode" value="full"><span>完整<small>再加上推算依據：原文、體用、月令、評分</small></span></label>
+      </fieldset>
+      <label class="chk"><input type="checkbox" id="pref-autosave"> 起卦後自動存入紀錄</label>
+      <details id="prefs-adv">
+        <summary>進階設定</summary>
+        <div id="prefs-items">
+          <p class="muted">「完整」要列出哪些項目：</p>
+          <div class="checks" id="prefs-checks"></div>
+        </div>
+        <label class="field">月令算法
           <select id="pref-monthMode">
             <option value="solar">依節氣（立春換寅月，預設）</option>
             <option value="lunar">依農曆月份（正月建寅）</option>
           </select>
         </label>
-        <label class="inline"><input type="checkbox" id="pref-autosave"> 起卦後自動存入歷史紀錄</label>
-      </div>
+      </details>
       <div id="prefs-account" hidden><h3>帳號</h3><button type="button" id="btn-account">雲端同步與帳號</button></div>
       <h3>關於</h3>
       <button type="button" id="btn-install" hidden>安裝到手機</button>
       <p class="muted">目前版本：<span id="app-version">讀取中…</span>。有新版本時會跳出更新視窗；也可以按下面的按鈕手動檢查。</p>
       <button type="button" id="check-update">檢查更新</button>
       <p class="muted" id="check-update-msg" role="status"></p>
+      <h3>說明</h3>
+      <details id="how-install">
+        <summary>如何安裝成手機 App</summary>
+        <p><strong>iPhone（Safari）</strong>：點下方「分享」按鈕 → 「加入主畫面」。<br>
+           <strong>Android（Chrome）</strong>：點右上角選單 → 「安裝應用程式」或「加到主畫面」，或到「設定」按「安裝到手機」。<br>
+           安裝後會全螢幕開啟，沒有網路也能排盤；歷史紀錄存在手機本機（登入雲端則可同步）。</p>
+      </details>
+      <details>
+        <summary>資料來源與說明</summary>
+          <dl class="terms">
+            <dt>經文</dt><dd>傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文</dd>
+            <dt>規則</dt><dd>邵雍《梅花易數》（陳明點校）；依問題類別的回答取自卷二〈十八占〉（書頁 83–91），〈疾病占〉以卦論生死，本程式不採用</dd>
+            <dt>靈棋占</dt><dd>《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）</dd>
+            <dt>河洛理數</dt><dd>《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）</dd>
+            <dt>紫微斗數</dt><dd>《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）</dd>
+            <dt>鐵板神數</dt><dd>《康節說易全書·鐵板神數》（舊題邵雍撰，陳明點校，學林出版社）</dd>
+            <dt>邵子神數</dt><dd>《康節說易全書·邵子神數》（舊題邵雍撰，陳明點校，學林出版社）；錯字經本程式校改，附原印字</dd>
+            <dt>皇極經世</dt><dd>《康節說易全書·皇極經世書》（邵雍撰，四庫全書本）</dd>
+            <dt>每日一詩</dt><dd>《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）</dd>
+          </dl>
+        <p>白話說明為本程式撰寫的意譯（含 AI 協助），已對照周振甫《周易譯注》校訂；《周易》各家解釋分歧，歧異處附「另有一說」。僅幫助理解大意，並非學術注解；原文請以上方文言為準。</p>
+      </details>
+      <a class="taplink" href="https://github.com/weifenglin0103-code/meihua-yishu/issues/new" target="_blank" rel="noopener">發現錯字或內容有誤？回報錯誤（GitHub）</a>
     </section>
 
     <!-- 分頁：起卦（首頁） -->
@@ -344,12 +375,14 @@
 
     <div class="view" id="view-home">
       <div class="askback" id="ask-back" hidden></div>
-      <section class="card" aria-labelledby="cast-title">
+      <section class="card" id="cast-card" aria-labelledby="cast-title">
         <h2 id="cast-title">你想問什麼？</h2>
         <label class="sr-only" for="question">想問的事</label>
         <input id="question" type="text" maxlength="100" placeholder="例如：這個月適合換工作嗎？" autocomplete="off" enterkeyhint="go">
-        <p class="muted catlab" id="cat-lab">是哪一類的事？（會自動選，也可以自己按）</p>
-        <div class="chips" id="cat-chips" role="group" aria-labelledby="cat-lab"></div>
+        <details id="cat-box">
+          <summary id="cat-now">類別：會依問題自動判斷</summary>
+          <div class="chips" id="cat-chips" role="group" aria-label="問題的類別"></div>
+        </details>
         <p id="cast-hint" class="casthint"></p>
 
         <details id="method-box">
@@ -418,30 +451,11 @@
   </main>
 
   <footer class="wrap muted foot">
-    <details id="how-install">
-      <summary>如何安裝成手機 App</summary>
-      <p><strong>iPhone（Safari）</strong>：點下方「分享」按鈕 → 「加入主畫面」。<br>
-         <strong>Android（Chrome）</strong>：點右上角選單 → 「安裝應用程式」或「加到主畫面」，或到「設定」按「安裝到手機」。<br>
-         安裝後會全螢幕開啟，沒有網路也能排盤；歷史紀錄存在手機本機（登入雲端則可同步）。</p>
-    </details>
-    <details>
-      <summary>資料來源與說明</summary>
-        <dl class="terms">
-          <dt>經文</dt><dd>傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文</dd>
-          <dt>規則</dt><dd>邵雍《梅花易數》（陳明點校）；依問題類別的回答取自卷二〈十八占〉（書頁 83–91），〈疾病占〉以卦論生死，本程式不採用</dd>
-          <dt>靈棋占</dt><dd>《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）</dd>
-          <dt>河洛理數</dt><dd>《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）</dd>
-          <dt>紫微斗數</dt><dd>《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）</dd>
-          <dt>鐵板神數</dt><dd>《康節說易全書·鐵板神數》（舊題邵雍撰，陳明點校，學林出版社）</dd>
-          <dt>邵子神數</dt><dd>《康節說易全書·邵子神數》（舊題邵雍撰，陳明點校，學林出版社）；錯字經本程式校改，附原印字</dd>
-          <dt>皇極經世</dt><dd>《康節說易全書·皇極經世書》（邵雍撰，四庫全書本）</dd>
-          <dt>每日一詩</dt><dd>《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）</dd>
-        </dl>
-      <p>白話說明為本程式撰寫的意譯（含 AI 協助），已對照周振甫《周易譯注》校訂；《周易》各家解釋分歧，歧異處附「另有一說」。僅幫助理解大意，並非學術注解；原文請以上方文言為準。</p>
-    </details>
     <p>斷語為依原書體用、旺衰規則所做的簡化推算，僅供娛樂與自我反思，不構成任何決策建議。</p>
-    <p>發現錯字或內容有誤？<a href="https://github.com/weifenglin0103-code/meihua-yishu/issues/new" target="_blank" rel="noopener">回報錯誤（GitHub）</a></p>
   </footer>
+
+  <!-- 起卦動畫（純裝飾；螢幕閱讀器直接聽到結果） -->
+  <div id="cast-fx" class="fx" aria-hidden="true" hidden></div>
 
   <!-- 操作回饋：提示訊息（可含「復原」）與螢幕閱讀器播報區 -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden>

@@ -19,13 +19,13 @@
   var SHOW_ITEMS = [
     ["plain", "多說一點（卦在說什麼、四個方面、現在的階段）"], ["text", "本卦卦辭、大象、動爻爻辭與小象"], ["tuan", "彖傳（解釋卦辭）"], ["tiyong", "體用生剋表"], ["month", "月令旺衰（旺相休囚死）"],
     ["ying", "十應與外應"], ["verdict", "象意、應期與評分明細"], ["extra", "互卦、變卦的卦辭"],
-    ["xiang", "體卦、用卦的類象"], ["steps", "起卦計算過程"], ["sources", "原書依據頁碼"],
-    ["poem", "首頁顯示今日一詩"]
+    ["xiang", "體卦、用卦的類象"], ["steps", "起卦計算過程"], ["sources", "原書依據頁碼"]
   ];
   var DEFAULT_PREFS = {
     monthMode: "solar", dongMode: "sum", autosave: true,
     theme: "auto",               // 外觀：auto（跟隨系統）/ light / dark
     lastMethod: "random",        // 記住上次使用的起卦方式；預設「一鍵起卦」
+    mode: "simple",              // 結果顯示：simple（結論與白話）／full（再加推算依據，項目由 show 決定）
     mv: 3,                       // 起卦方式排序版本（版本 3：預設改為一鍵起卦）
     open: { plain: true },       // 依據區塊的展開狀態（預設只展開「白話解讀」；文言原文需要時再展開）
     show: { plain: true, steps: true, text: true, tuan: true, extra: false, tiyong: true, month: true, verdict: true, ying: true, xiang: false, sources: false, poem: true }
@@ -38,6 +38,7 @@
       var s = JSON.parse(lsGet(PREFS_KEY) || "null");
       if (s) {
         Object.assign(p, s, { show: Object.assign(p.show, s.show || {}), open: Object.assign({}, DEFAULT_PREFS.open, s.open || {}) });
+        if (!s.mode) p.mode = "full";   // 已經在用的人：維持原本看得到推算依據
         if (!s.mv || s.mv < 2) p.open = { plain: true };
         if (!s.mv || s.mv < 3) { p.lastMethod = "random"; p.mv = 3; }   // 舊版預設要自己填數字；改成一鍵起卦，之後仍會記住使用者選的方式
       }
@@ -45,6 +46,8 @@
     return p;
   }
   var prefs = loadPrefs();
+  var SIMPLE = { plain: true };
+  function shown() { return prefs.mode === "simple" ? SIMPLE : prefs.show; }
   function savePrefs() { lsSet(PREFS_KEY, JSON.stringify(prefs)); }
 
   // ---------- 外觀（淺色／深色）----------
@@ -54,15 +57,9 @@
     var root = document.documentElement;
     if (prefs.theme === "light" || prefs.theme === "dark") root.setAttribute("data-theme", prefs.theme); else root.removeAttribute("data-theme");
     var dark = isDarkNow();
-    var btn = $("#theme-toggle");
-    if (btn) {
-      // 按鈕顯示「按下去會變成什麼」，並以文字（不只圖示）說明
-      btn.textContent = dark ? "☀️ 淺色" : "🌙 深色";
-      btn.setAttribute("aria-label", dark ? "切換為淺色模式" : "切換為深色模式");
-    }
     var sel = $("#pref-theme"); if (sel) sel.value = prefs.theme;
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#1b1916" : "#8a3b2e");
+    if (meta) meta.setAttribute("content", dark ? "#1b1916" : "#8a3226");
   }
   function setTheme(t, announceIt) {
     prefs.theme = t; savePrefs(); applyTheme();
@@ -136,7 +133,7 @@
         '<label>第一個數<input id="n1" type="number" min="1" step="1" inputmode="numeric"></label>' +
         '<label>第二個數<input id="n2" type="number" min="1" step="1" inputmode="numeric"></label>' +
         '<label>第三個數<input id="n3" type="number" min="1" step="1" inputmode="numeric"></label></div>' +
-        '<p class="muted">1 以上的整數都可以，不必想太久。沒有靈感就按「幫我填」。</p><button type="button" id="fill-random">🎲 幫我填</button>' +
+        '<p class="muted">1 以上的整數都可以，不必想太久。沒有靈感就按「幫我填」。</p><button type="button" id="fill-random">幫我填</button>' +
         '<details><summary>這三個數怎麼變成卦</summary><label class="field">動爻算法<select id="dongMode">' +
         '<option value="sum"' + (prefs.dongMode === "sum" ? " selected" : "") + '>三數總和 ÷ 6 取餘（依原書「以重卦總數除六」）</option>' +
         '<option value="third"' + (prefs.dongMode === "third" ? " selected" : "") + '>只用第三數 ÷ 6 取餘</option></select></label>' +
@@ -353,6 +350,47 @@
     return { divination: C.fromManual(+$("#m-upper").value, +$("#m-lower").value, +$("#m-dong").value), when: now };
   }
 
+  // ---------- 結果出來後，把表單收成一行（可按「修改」再打開） ----------
+  function foldForm(form, text) {
+    var bar = form.previousElementSibling;
+    if (!bar || !bar.classList.contains("formbar")) {
+      bar = document.createElement("div"); bar.className = "formbar";
+      bar.innerHTML = '<span></span><button type="button" class="linkbtn">修改</button>';
+      form.parentNode.insertBefore(bar, form);
+      bar.lastChild.addEventListener("click", function () { openForm(form); });
+    }
+    bar.firstChild.textContent = text; bar.lastChild.setAttribute("aria-label", "修改：" + text);
+    bar.hidden = false; form.hidden = true; form.parentNode.classList.add("has-result");
+    return bar;
+  }
+  function openForm(form) {
+    var bar = form.previousElementSibling; if (bar && bar.classList.contains("formbar")) bar.hidden = true;
+    form.hidden = false; form.parentNode.classList.remove("has-result");
+    var f = $("input", form); if (f) f.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  function foldBirth(k, form) {
+    var sx = $('input[name="' + k + '-sex"]:checked');
+    return foldForm(form, $("#" + k + "-date").value.split("-").map(Number).join("/") + "　" + $("#" + k + "-time").value.slice(0, 5) + "　" + (sx.value === "m" ? "男" : "女"));
+  }
+  function toTop(el) { try { el.scrollIntoView({ block: "start", behavior: "auto" }); } catch (e) { /* 忽略 */ } }
+
+  // ---------- 起卦動畫：六爻由下往上，約 1.5 秒；點一下或按任意鍵跳過 ----------
+  function castFx(res, done) {
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, fx = $("#cast-fx"), h = res.hexagram, over = false, timer;
+    if (calm || document.hidden) { done(); return; }
+    fx.innerHTML = (res.record_question ? '<p class="fx-q">' + esc(res.record_question) + "</p>" : "") + guaHtml(h.lines, h.dong) + '<p class="fx-name">' + esc(h.name.ben) + '</p><p class="fx-skip">點一下跳過</p>';
+    $$(".yao", fx).forEach(function (y, i) { y.style.animationDelay = (5 - i) * 0.17 + "s"; });
+    function end(e) {
+      if (over) return; over = true;
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      clearTimeout(timer); fx.removeEventListener("click", end); document.removeEventListener("keydown", end, true);
+      fx.hidden = true; fx.innerHTML = ""; done();
+    }
+    fx.addEventListener("click", end); document.addEventListener("keydown", end, true);
+    fx.hidden = false; timer = setTimeout(end, 1550);
+  }
+
   // ---------- 畫面：結果 ----------
   function guaHtml(lines, dong, sm) {
     var rows = "";
@@ -363,9 +401,9 @@
     }
     return '<div class="gua' + (sm ? " sm" : "") + '" role="img" aria-label="' + (dong ? "動爻第" + dong + "爻" : "") + '">' + rows + "</div>";
   }
-  function hexCard(label, lines, dong, num, name) {
-    return '<div class="hexcard"><div class="lab">' + label + "</div>" + guaHtml(lines, dong) +
-      '<div class="nm">' + esc(name) + '</div><div class="no">第 ' + num + " 卦</div></div>";
+  function hexCard(label, lines, dong, num, name, key) {   // key 有值時可以點選看意思
+    return (key ? '<button type="button" data-hex="' + key + '" aria-pressed="' + (key === "ben") + '" class="hexcard">' : '<div class="hexcard">') + '<div class="lab">' + label + "</div>" + guaHtml(lines, dong) +
+      '<div class="nm">' + esc(name) + '</div><div class="no">第 ' + num + " 卦</div>" + (key ? "</button>" : "</div>");
   }
   function trigName(id) { return T[id].name + "（" + T[id].elem + "）"; }
 
@@ -379,7 +417,7 @@
 
   // 白話行：只在「白話」開關開啟時顯示
   function plainLine(t, alt) {
-    if (!prefs.show.plain || !t) return "";
+    if (!shown().plain || !t) return "";
     return '<span class="plain"><b>白話</b>：' + esc(t) + "</span>" +
       (alt ? '<span class="plain alt"><b>另有一說</b>：' + esc(alt) + "</span>" : "");
   }
@@ -387,7 +425,7 @@
   function textBlock(info, dong) {
     var y = info.yao[dong - 1], ph = C.plainHex(info.n);
     var out = "<blockquote><small>卦辭</small>" + esc(info.title) + "：" + esc(info.guaci) + plainLine(ph.guaci, ph.altGuaci) + "</blockquote>";
-    if (prefs.show.tuan) out += "<blockquote><small>彖傳</small>" + esc(info.tuan) + "</blockquote>";
+    if (shown().tuan) out += "<blockquote><small>彖傳</small>" + esc(info.tuan) + "</blockquote>";
     out += "<blockquote><small>大象</small>" + esc(info.daxiang) + "</blockquote>";
     if (y) out += "<blockquote><small>動爻　" + esc(y.pos) + "</small>" + esc(y.text) + plainLine(ph.yao[dong - 1], ph.altYao[dong - 1]) + "<br>象曰：" + esc(y.xiang) +
       (y.note ? '<small class="suppl">校註：' + esc(y.note) + "</small>" : "") + "</blockquote>";
@@ -432,7 +470,7 @@
   // 結果頁：上方「結論卡」（一個綜合吉凶 + 一句話 + 四條理由 + 三卦），下方「依據」預設折疊
   function renderResult(res, opts) {
     opts = opts || {};
-    var h = res.hexagram, a = res.analysis, m = res.month, show = prefs.show, o = res.overall, sm = res.plain, yg = res.ying;
+    var h = res.hexagram, a = res.analysis, m = res.month, show = shown(), o = res.overall, sm = res.plain, yg = res.ying;
     var benInfo = Z.HEXAGRAMS[h.num.ben - 1], huInfo = Z.HEXAGRAMS[h.num.hu - 1], bianInfo = Z.HEXAGRAMS[h.num.bian - 1];
     var y = benInfo.yao[h.dong - 1];
     var innerTone = C.levelTone(a.level), innerSym = C.levelSymbol(a.level);
@@ -441,7 +479,6 @@
     // ---- 結論卡：先回答問題，再說為什麼、可以怎麼做 ----
     var an = res.answer = window.MeihuaTopics.answer(res, res.record_category, res.record_question);
     out += '<section class="card conclusion" aria-labelledby="result-title">' +
-      (res.record_question ? '<p class="askq">' + esc(res.record_question) + "</p>" : "") +
       '<h2 id="result-title" class="big" tabindex="-1">' + esc(an.title) + "</h2>" +
       (an.health ? "" : '<p class="sub2 ansline"><span class="badge ' + o.tone + '">' + o.symbol + " " + o.level + "</span> <b>" + esc(an.path) + "</b></p>") +
       '<dl class="ans"><dt>為什麼</dt><dd>' + esc(an.why) + (an.quote ? '<span class="muted">書中' + (an.onlyNow ? "只看眼前這一層時" : "") + '說：「' + esc(an.quote.replace(/。$/, "")) + "」（" + esc(an.src) + "）</span>" : "") + "</dd>" +
@@ -449,29 +486,28 @@
       (an.note ? '<p class="muted">' + esc(an.note) + "</p>" : "") +
       '<div class="row btnrow2"><button type="button" id="btn-share">分享／存成圖片</button><button type="button" id="btn-again">再問一件事</button></div>' +
       '<label class="field ansc">不是問這類的事？改成<select id="ans-cat">' + window.MeihuaTopics.LIST.map(function (t) { return "<option" + (t.id === an.topic ? " selected" : "") + ' value="' + t.id + '">' + t.id + (t.id === "其他" ? "" : "（" + t.hint + "）") + "</option>"; }).join("") + "</select></label>" +
-      '<h3 class="guah">得到的卦：' + esc(h.name.ben) + " → " + esc(h.name.bian) + "</h3>" +
-      '<div class="grid3">' + hexCard("現在", h.lines, h.dong, h.num.ben, h.name.ben) +
-      hexCard("過程", h.hu.lines, 0, h.num.hu, h.name.hu) + hexCard("最後", h.bian.lines, 0, h.num.bian, h.name.bian) + "</div>" +
+      '<h3 class="guah">得到的卦</h3>' +
+      '<div class="grid3">' + hexCard("現在", h.lines, h.dong, h.num.ben, h.name.ben, an.health ? "" : "ben") +
+      hexCard("過程", h.hu.lines, 0, h.num.hu, h.name.hu, an.health ? "" : "hu") + hexCard("最後", h.bian.lines, 0, h.num.bian, h.name.bian, an.health ? "" : "bian") + "</div>" +
+      '<p id="hex-say" class="hexsay" aria-live="polite"></p><p class="muted">' + (an.health ? "" : "點一個卦看它的意思。") + "卦象是卦名本來的主題，不是說一定會發生。</p>" +
       '<p class="muted meta basis">卦是照《梅花易數》的規則推算的；上面的白話、建議與「可以／先緩」的說法是本程式寫的。占卦不能預知未來，重要的決定請看實際情況。</p>' +
       '<p class="muted meta">' + esc(METHOD_LABEL[res.divination.method] || "") + " · " + esc(fmtWhen(res.when)) + "</p></section>";
 
     // ---- 依據（可折疊）----
     if (show.plain) {
-      var pn = sm.path, ph0 = C.plainHex(h.num.ben), pyao = ph0.yao[h.dong - 1];
-      out += sect("plain", "多說一點", "這一卦在說什麼、現在到哪個階段",
-        "<h3>這一卦在說什麼</h3><p><strong>「" + esc(h.name.ben) + "」</strong>：" + esc(ph0.theme) + "。" + esc(ph0.guaci) + "</p>" +
+      var ph0 = C.plainHex(h.num.ben), pyao = ph0.yao[h.dong - 1];
+      out += sect("plain", "多說一點", an.health ? "這一爻在說什麼" : "四個方面、現在到哪個階段",
         (pyao ? '<p class="plain"><b>這一爻的古代比方</b>（' + esc(benInfo.yao[h.dong - 1].pos) + "爻）：" + esc(pyao) + "</p>" +
           (ph0.altYao[h.dong - 1] ? '<p class="plain alt"><b>另有一說</b>：' + esc(ph0.altYao[h.dong - 1]) + "</p>" : "") +
           '<p class="muted">這是三千年前的占辭，說的是古代的打獵、戰爭、婚嫁，當成比喻來讀，不是說你會遇到那件事。結論以最上面為準。</p>' : "") +
         (an.health ? "" : "<h3>四個方面</h3>" + '<ul class="reasons">' + sm.reasons.filter(function (x) { return x.label !== "外在" || o.applied; }).map(function (x) {
           return '<li class="' + x.tone + '"><span class="rl ' + x.tone + '">' + symOf(x.tone) + " " + x.label + "</span><span>" + esc(x.text) + "</span></li>"; }).join("") + "</ul>" +
-        "<h3>現在到哪個階段</h3><p>" + esc(sm.stage) + "。" + esc(sm.advice[1]) + "</p>" +
-        '<ol class="path"><li><b>現在</b>' + esc(h.name.ben) + "，卦象是「" + esc(pn.ben) + '」</li><li><b>過程</b>' + esc(h.name.hu) + "，卦象是「" + esc(pn.hu) + '」</li><li><b>最後</b>' + esc(h.name.bian) + "，卦象是「" + esc(pn.bian) + "」</li></ol>" +
-        '<p class="muted">卦象是卦名本來的主題，不是說一定會發生那件事。</p>') +
+        "<h3>現在到哪個階段</h3><p>" + esc(sm.stage) + "。" + esc(sm.advice[1]) + "</p>") +
         "<details><summary>名詞對照：體、用、互、變是什麼意思？</summary><dl class=\"terms\">" + sm.terms.map(function (t) { return "<dt>" + esc(t[0]) + "</dt><dd>" + esc(t[1]) + "</dd>"; }).join("") + "</dl>" +
-        "<p>這一盤：你是 " + esc(sm.you) + "；事情是 " + esc(sm.thing) + "。</p></details>");
+        "<p>這一盤：你是 " + esc(sm.you) + "；事情是 " + esc(sm.thing) + "。</p></details>" +
+        (show === SIMPLE ? '<p class="muted">想看原文和怎麼算出來的，到設定把「起卦結果」改成「完整」。<button type="button" class="linkbtn" data-go="prefs">去設定</button></p>' : ""));
     }
-    out += '<details class="evid"' + (prefs.open.evid ? " open" : "") + ' data-key="evid"><summary>推算依據（原文、體用、月令、評分…給想深入的人）</summary>';
+    if (show !== SIMPLE) out += '<details class="evid"' + (prefs.open.evid ? " open" : "") + ' data-key="evid"><summary>推算依據（原文、體用、月令、評分…給想深入的人）</summary>';
     if (show.text) {
       out += sect("text", "本卦：" + esc(h.name.ben) + "　卦辭與爻辭", y ? "動爻 " + y.pos + "：" + previewText(y.text, 16) : "卦辭、大象",
         textBlock(benInfo, h.dong) + '<p class="muted">梅花易數只有一個動爻，故以本卦動爻之爻辭為主，卦辭、大象為背景。</p>');
@@ -567,11 +603,18 @@
         "<ul>" + D.SOURCES.map(function (sr) { return "<li>" + esc(sr.topic) + "（" + sr.ref + "）</li>"; }).join("") + "</ul>");
     }
 
-    out += "</details>";
+    if (show !== SIMPLE) out += "</details>";
     var el = $("#result");
     el.innerHTML = out;
+    function sayHex(k) {
+      var n = h.num[k], x = C.plainHex(n);
+      $$("[data-hex]", el).forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-hex") === k)); });
+      $("#hex-say").innerHTML = "<b>" + esc(h.name[k]) + "</b>　" + esc(x.theme) + "。" + esc(x.guaci);
+    }
+    sayHex("ben");
+    $$("[data-hex]", el).forEach(function (b) { b.addEventListener("click", function () { sayHex(b.getAttribute("data-hex")); }); });
     $("#btn-share").addEventListener("click", function () { openShare(shareOfCast(res)); });
-    $("#btn-again").addEventListener("click", function () { $("#question").value = ""; setCat("", false); window.scrollTo(0, 0); $("#question").focus(); });
+    $("#btn-again").addEventListener("click", function () { $("#question").value = ""; setCat("", false); openForm($("#cast-card")); });
     $("#ans-cat").addEventListener("change", function (e) {
       res.record_category = e.target.value; renderResult(res, { noScroll: true });
       if (res.record_id) patchRecord(res.record_id, { category: res.answer.topic, summary: makeRecord(res, "", "").summary });
@@ -579,9 +622,9 @@
     });
     if (!opts.noScroll) {
       // 新結果：捲到結論卡、把焦點移到結論標題，並用簡短的一句話通知螢幕閱讀器（而不是朗讀整頁）
-      try { el.scrollIntoView({ behavior: "auto", block: "start" }); } catch (e) { /* 忽略 */ }
+      toTop(foldForm($("#cast-card"), res.record_question || "（沒有寫問題）"));
       var tt = $("#result-title"); if (tt) { try { tt.focus({ preventScroll: true }); } catch (e) { /* 忽略 */ } }
-      announce("已完成起卦：" + an.title + "。" + an.path);
+      announce("已完成起卦：" + an.title + "。" + (an.path || ""));
     }
   }
 
@@ -798,7 +841,7 @@
       return '<p class="lq-poem">' + (e.poems.length > 1 ? "<b>" + (i ? "又曰" : "詩曰") + "：</b><br>" : "") + p.map(esc).join("<br>") + "</p>";
     }).join("");
     var order = D.ORDER.indexOf(div.code) + 1;
-    var pl = prefs.show.plain && window.LingqiPlain ? window.LingqiPlain[div.code] : null;
+    var pl = shown().plain && window.LingqiPlain ? window.LingqiPlain[div.code] : null;
     var TONE = { good: ["good", "▲ 偏吉"], mixed: ["warn", "● 吉凶互見"], bad: ["bad", "▼ 偏凶"] };
     var tone = pl ? TONE[pl.tone] : null;
     var plainBody = pl ?
@@ -904,8 +947,8 @@
     var z = window.ZhouyiData.HEXAGRAMS[hex.num - 1], y = z.yao[pos - 1], pl = C.plainHex(hex.num);
     var d = window.HeluoData && window.HeluoData[hex.num];
     var h = '<blockquote class="lq-xiang"><b>' + esc(y.pos) + "</b>（爻辭）：" + esc(y.text) + "</blockquote>";
-    if (prefs.show.plain) h += "<p><b>爻辭白話</b>：" + esc(pl.yao[pos - 1]) + "</p>";
-    if (d && d.b && d.b[pos - 1] && prefs.show.plain) h += "<p><b>書中斷語大意</b>：" + esc(d.b[pos - 1]) + "</p>";
+    if (shown().plain) h += "<p><b>爻辭白話</b>：" + esc(pl.yao[pos - 1]) + "</p>";
+    if (d && d.b && d.b[pos - 1] && shown().plain) h += "<p><b>書中斷語大意</b>：" + esc(d.b[pos - 1]) + "</p>";
     if (d && d.y[pos - 1]) h += full ? "<h3>書中斷語（原文）</h3>" + hlSplit(d.y[pos - 1]) :
       '<details class="hl-src"><summary>書中斷語（原文）</summary>' + hlSplit(d.y[pos - 1]) + "</details>";
     return h;
@@ -968,7 +1011,7 @@
     $("#hl-result").innerHTML = html;
     $("#hl-year").addEventListener("change", function (e) { $("#hl-yearbox").innerHTML = hlYearHtml(+e.target.value); });
     $("#hl-title").focus({ preventScroll: true });
-    try { $("#hl-result").scrollIntoView({ block: "start", behavior: "auto" }); } catch (err) { /* 忽略 */ }
+    toTop(foldBirth("hl", $("#hl-form")));
     announce("河洛理數：先天" + ch.xiantian.full + "，後天" + ch.houtian.full);
   }
   function doHl() {
@@ -1014,7 +1057,7 @@
   function zwStarName(n) { return n === "天空" && zw.ch.mode === "common" ? "地空" : n; }
   function zwName(p) { return p.name + (p.name === "命宮" ? "" : "宮"); }
   function zwStar(x, cls) {
-    return '<span class="zw-star ' + cls + '">' + esc(zwStarName(x.name)) + (x.bright ? '<small>' + esc(x.bright.split("、")[0].charAt(0)) + "</small>" : "") + (x.hua ? '<i class="zw-hua h-' + "祿權科忌".indexOf(x.hua) + '">' + x.hua + "</i>" : "") + "</span>";
+    return '<span class="zw-star ' + cls + (x.hua ? " h" : "") + '">' + esc(zwStarName(x.name)) + (x.bright ? '<small>' + esc(x.bright.split("、")[0].charAt(0)) + "</small>" : "") + (x.hua ? '<i class="zw-hua h-' + "祿權科忌".indexOf(x.hua) + '">' + x.hua + "</i>" : "") + "</span>";
   }
   function zwCell(i, ln) {
     var ch = zw.ch, p = ch.palaces[i], tags = [], rel = (i - zw.sel + 12) % 12;
@@ -1022,9 +1065,9 @@
     if (ln.xiaoxian === i) tags.push("小限");
     if (ln.taisui === i) tags.push("流年");
     return '<button type="button" class="zw-cell' + (rel === 0 ? " sel" : rel === 4 || rel === 8 || rel === 6 ? " tri" : "") + '" data-zw="' + i + '" aria-pressed="' + (rel === 0) + '" style="grid-area:c' + i + '">' +
-      '<span class="zw-stars">' + p.main.map(function (x) { return zwStar(x, "m"); }).join("") + p.aux.map(function (x) { return zwStar(x, "a"); }).join("") + "</span>" +
+      '<span class="zw-stars">' + p.main.map(function (x) { return zwStar(x, "m"); }).join("") + p.aux.map(function (x) { return zwStar(x, "a"); }).join("") + (function (n) { return n ? '<span class="zw-more">＋' + n + " 星</span>" : ""; })(p.aux.filter(function (x) { return !x.hua; }).length) + "</span>" +
       '<span class="zw-tags">' + tags.map(function (t) { return "<b>" + t + "</b>"; }).join("") + "</span>" +
-      '<span class="zw-foot"><span class="zw-pn">' + esc(p.name) + (p.isShen ? "<em>身</em>" : "") + "</span><span>" + p.stem + p.branch + "</span><span>" + p.daxian.from + "–" + p.daxian.to + "</span></span></button>";
+      '<span class="zw-foot"><span class="zw-pn">' + esc(p.name) + (p.isShen ? "<em>身</em>" : "") + "</span><span>" + p.daxian.from + "–" + p.daxian.to + "</span></span></button>";
   }
   function zwDetail() {
     var ch = zw.ch, p = ch.palaces[zw.sel], D = window.ZiweiData, opp = ch.palaces[(zw.sel + 6) % 12];
@@ -1080,14 +1123,14 @@
         return '<p class="zw-src">' + h + esc(tx) + "</p>";
       }).join("") + (x.note ? '<p class="muted">' + esc(x.note) + "</p>" : "");
     }).join("");
-    return '<details class="hl-src"' + (prefs.show.plain === false ? " open" : "") + "><summary>書中原文" + (page ? "（書頁 " + page + " 起）" : "") + "</summary>" + body + '<p class="muted">' + ZW_NOTE + "</p></details>";
+    return '<details class="hl-src"' + (shown().plain === false ? " open" : "") + "><summary>書中原文" + (page ? "（書頁 " + page + " 起）" : "") + "</summary>" + body + '<p class="muted">' + ZW_NOTE + "</p></details>";
   }
   function zwLun(p) {
     var L = window.ZiweiLun, ch = zw.ch;
     if (!L) return '<p class="muted">書中論斷暫時無法載入，請連上網路後再試一次。</p>';
     var r = window.Ziwei.judge(ch, p.idx, L), g = L.gong[p.name];
     return '<details class="hl-src zw-lun"' + (prefs.open.zwlun ? " open" : "") + ">" + "<summary>書中論斷（古人怎麼說這一宮）</summary>" + (r.borrow ? '<p class="muted">這一宮沒有主星，以下借對宮的主星來看，力量較輕。</p>' : "") +
-      (prefs.show.plain !== false ? zwItems(r.items) : "") +
+      (shown().plain !== false ? zwItems(r.items) : "") +
       '<p class="muted">' + (p.name === "命宮" ? "文中「某某生人」指出生年的天干，你是" + ch.lunar.stem + "年生。" : "") +
       (r.sha.length ? "文中說「加羊、陀、火、鈴、空、劫」，是指同宮或三方四正有這些煞星；這一宮會到" + r.sha.map(zwStarName).join("、") + "。" : "這一宮和它的三方四正沒有羊、陀、火、鈴、空、劫這六顆煞星。") +
       (r.missing.length ? "書中這一宮沒有列" + r.missing.map(zwStarName).join("、") + "。" : "") + "</p>" + zwSrc(r.items, g ? g.p : 0) + "</details>";
@@ -1095,7 +1138,7 @@
   // 格局：合格的在前，其次打折或條件不足，最後是書中評價不好的
   function zwGe() {
     var G = window.ZiweiGe, ch = zw.ch, box = $("#zw-ge"); if (!box) return;
-    var pv = $("#zw-gesect .spreview"), plain = prefs.show.plain !== false, nm = function (a) { return a.map(zwStarName).join("、"); };
+    var pv = $("#zw-gesect .spreview"), plain = shown().plain !== false, nm = function (a) { return a.map(zwStarName).join("、"); };
     if (!G) { box.innerHTML = '<p class="muted">格局資料暫時無法載入，請連上網路後再試一次。</p>'; pv.textContent = ""; return; }
     var r = G.find(ch), sky = function (t) { return ch.mode === "common" ? t.replace(/天空/g, "地空") : t; };
     var grp = [["合格", []], ["有出現，但有折扣", []], ["書中提醒要留意", []]];
@@ -1131,8 +1174,8 @@
     return list.map(function (a) {
       var r = Z.limitOf(ch, a[1], L), p = ch.palaces[a[1]];
       return "<h4>" + a[0] + "走到" + zwName(p) + "，書中怎麼說</h4>" + (r.borrow ? '<p class="muted">這一宮沒有主星，借對宮的主星來看。</p>' : "") +
-        (r.items.length ? (prefs.show.plain !== false ? zwItems(r.items) : "") + zwSrc(r.items, 0) : "<p>這一宮的星，書中沒有入限的論斷。</p>");
-    }).join("") + "<h4>流年太歲、斗君</h4>" + (prefs.show.plain !== false ? "<ul><li>" + esc(L.ming["歲君"].白話.白) + "</li><li>" + esc(djT[1]) + "</li></ul>" : "") +
+        (r.items.length ? (shown().plain !== false ? zwItems(r.items) : "") + zwSrc(r.items, 0) : "<p>這一宮的星，書中沒有入限的論斷。</p>");
+    }).join("") + "<h4>流年太歲、斗君</h4>" + (shown().plain !== false ? "<ul><li>" + esc(L.ming["歲君"].白話.白) + "</li><li>" + esc(djT[1]) + "</li></ul>" : "") +
       zwSrc([{ name: "歲君", page: L.ming["歲君"].p, src: L.ming["歲君"].文.concat(L.ming["歲君"].限) }, { name: "斗君（" + zwName(dj) + "）", page: g ? g.p : L.ming["斗君"].p, src: [djT[0]] }], 0);
   }
   function zwYearInfo(ln) {
@@ -1158,7 +1201,7 @@
     $("#zw-result").innerHTML = '<section class="card conclusion" aria-labelledby="zw-title"><h2 id="zw-title" class="big" tabindex="-1">' + (mm ? "命宮 " + mm : "命無主星") + "</h2>" +
       '<p class="sub2">' + ch.juName + "・" + (common ? "通行排法" : "照《紫微斗數全書》排法") + "</p>" + (zw.note ? '<p class="muted">' + esc(zw.note) + "</p>" : "") + zwSummary() +
       '<div id="zw-grid" class="zw-grid" role="group" aria-label="十二宮命盤，點選宮位看說明"></div>' +
-      '<p class="muted">點一個宮位看說明；同色淡底的是它的三方四正。星名旁的小字是強弱，圓框是四化（祿、權、科、忌），宮名下的數字是大限的虛歲。</p>' +
+      '<p class="muted">點一個宮位看說明，輔星與強弱也在裡面。虛線框是它的三方四正；小方框是四化（祿、權、科、忌）；宮名下的數字是大限的虛歲。</p>' +
       '<div id="zw-detail" aria-live="polite"></div></section>' +
       '<div id="zw-gesect">' + lqSect("格局", "", '<div id="zw-ge"></div>', false) + "</div>" +
       lqSect("看某一年", "大限、小限、流年", '<label class="field">年份（農曆年） <select id="zw-year">' + opts + '</select></label><div id="zw-yearbox" aria-live="polite"></div><p class="muted">一年從農曆正月初一起算，和河洛理數用立春不同。換年份時，上面命盤的「大限、小限、流年」標記會跟著移動。</p>', false) +
@@ -1178,7 +1221,7 @@
       var n = $('#zw-grid [data-zw="' + zw.sel + '"]'); if (n) n.focus({ preventScroll: true });
     });
     $("#zw-title").focus({ preventScroll: true });
-    try { $("#zw-result").scrollIntoView({ block: "start", behavior: "auto" }); } catch (err) { /* 忽略 */ }
+    toTop(foldBirth("zw", $("#zw-form")));
     announce("紫微斗數：" + $("#zw-title").textContent + "，" + ch.juName);
   }
   function doZw() {
@@ -1200,7 +1243,6 @@
   function initZw() {
     $("#zw-form").addEventListener("submit", function (e) { e.preventDefault(); doZw(); });
     $("#zw-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
-    $$('input[name="zw-mode"]').forEach(function (r) { r.addEventListener("change", function () { if (zw.ch) doZw(); }); });
   }
 
   // ---------- 問題類別 ----------
@@ -1208,10 +1250,11 @@
   function setCat(id, picked) { cat.id = id ? (window.MeihuaTopics.get(id) || { id: "" }).id : ""; cat.picked = !!(picked && cat.id); drawCat(); }
   function drawCat() {
     $$("#cat-chips button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cat") === cat.id)); });
+    $("#cat-now").textContent = "類別：" + (cat.id ? cat.id + (cat.picked ? "" : "（自動判斷，可以改）") : $("#question").value.trim() ? "其他（可以改）" : "會依問題自動判斷");
   }
   function initCat() {
     $("#cat-chips").innerHTML = window.MeihuaTopics.LIST.map(function (t) { return '<button type="button" data-cat="' + t.id + '" aria-pressed="false" title="' + t.hint + '">' + t.id + "</button>"; }).join("");
-    $("#cat-chips").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (!b) return; var id = b.getAttribute("data-cat"); if (id === cat.id && cat.picked) setCat(window.MeihuaTopics.guess($("#question").value), false); else setCat(id, true); });
+    $("#cat-chips").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (!b) return; var id = b.getAttribute("data-cat"); if (id === cat.id && cat.picked) setCat(window.MeihuaTopics.guess($("#question").value), false); else setCat(id, true); $("#cat-box").open = false; $("#cat-now").focus({ preventScroll: true }); });
     $("#question").addEventListener("input", function () { if (!cat.picked || !$("#question").value) setCat(window.MeihuaTopics.guess($("#question").value), false); });
     $("#question").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing && method === "random") { e.target.blur(); doCast(); } });
   }
@@ -1231,9 +1274,9 @@
       rows: [["為什麼", a.why]].concat(a.quote && !a.onlyNow ? [["書中說", "「" + a.quote.replace(/。$/, "") + "」" + a.src.replace(/，書頁.*/, "")]] : [], [["可以怎麼做", a.act]]), from: "依《梅花易數》與《周易》推算" };
   }
   function drawShare(d, withQ) {
-    var W = 1080, P = 84, cv = document.createElement("canvas"), x = cv.getContext("2d"), F = '"PingFang TC","Noto Serif TC","Microsoft JhengHei",sans-serif';
-    var K = { bg: "#f5f2ec", card: "#ffffff", ink: "#2a2622", mut: "#675f55", acc: "#8a3b2e", line: "#e3ddd2", good: "#2e7d4f", warn: "#8a5200", bad: "#b3261e", mov: "#c62828" };
-    var font = function (n, b) { return (b ? "700 " : "400 ") + n + "px " + F; };
+    var W = 1080, P = 84, cv = document.createElement("canvas"), x = cv.getContext("2d"), F = '"PingFang TC","Noto Serif TC","Microsoft JhengHei",sans-serif', S = '"Meihua Serif","Meihua Serif X","Songti TC",' + F;
+    var K = { bg: "#f0e8d8", card: "#fbf7ee", soft: "#f5eee0", ink: "#2a2622", mut: "#5f574c", acc: "#8a3226", frame: "#b7a27d", line: "#ddd0b9", good: "#26694a", warn: "#7d4a00", bad: "#a8231b", mov: "#b8241c" };
+    var font = function (n, b) { return b === "s" ? "600 " + n + "px " + S : (b ? "700 " : "400 ") + n + "px " + F; };   // "s"：明體
     function wrap(t, n, b, w) {   // 逐字斷行；標點不放在行首
       x.font = font(n, b); var out = [], ln = "";
       String(t).split("").forEach(function (c) { if (x.measureText(ln + c).width > w && !/[，。、；：？！」』）]/.test(c)) { out.push(ln); ln = c; } else ln += c; });
@@ -1243,31 +1286,36 @@
       var y = 96, w = W - P * 2;
       function put(t, n, b, col, lh, center) { wrap(t, n, b, w).forEach(function (l) { y += lh; if (go) { x.font = font(n, b); x.fillStyle = col; x.textAlign = center ? "center" : "left"; x.fillText(l, center ? W / 2 : P, y); } }); }
       if (withQ && d.q) { put("問：" + d.q, 38, false, K.mut, 56); y += 16; }
-      put(d.title, 72, true, K.ink, 96, !!d.verse);
+      put(d.title, 72, "s", K.ink, 96, !!d.verse);
       if (d.badge || d.sub) {
         y += 74; var bx = P;
         if (go) x.textAlign = "left";
-        if (d.badge) { x.font = font(36, true); var bw = x.measureText(d.badge[1]).width + 48; if (go) { x.strokeStyle = x.fillStyle = K[d.badge[0]]; x.lineWidth = 3; x.beginPath(); if (x.roundRect) x.roundRect(P, y - 42, bw, 60, 30); else x.rect(P, y - 42, bw, 60); x.stroke(); x.fillText(d.badge[1], P + 24, y); } bx += bw + 24; }
+        if (d.badge) { x.font = font(36, "s"); var bw = x.measureText(d.badge[1]).width + 48; if (go) { x.strokeStyle = x.fillStyle = K[d.badge[0]]; x.lineWidth = 3; x.beginPath(); if (x.roundRect) x.roundRect(P, y - 42, bw, 60, 8); else x.rect(P, y - 42, bw, 60); x.stroke(); x.fillText(d.badge[1], P + 24, y); } bx += bw + 24; }
         if (go && d.sub) { x.font = font(38, !d.verse); x.fillStyle = d.verse ? K.mut : K.ink; if (d.verse) { x.textAlign = "center"; bx = W / 2; } x.fillText(d.sub, bx, y); }
       }
       if (d.hex) {
         y += 64; var cw = (w - 48) / 3;
         if (go) d.hex.forEach(function (g, i) {
-          var cx = P + i * (cw + 24), m = cx + cw / 2; x.fillStyle = "#faf7f1"; x.strokeStyle = K.line; x.lineWidth = 2; x.fillRect(cx, y, cw, 330); x.strokeRect(cx, y, cw, 330);
+          var cx = P + i * (cw + 24), m = cx + cw / 2; x.fillStyle = K.soft; x.strokeStyle = K.line; x.lineWidth = 2; x.fillRect(cx, y, cw, 330); x.strokeRect(cx, y, cw, 330);
           x.textAlign = "center"; x.fillStyle = K.mut; x.font = font(28); x.fillText(g.label, m, y + 46);
           for (var k = 0; k < 6; k++) { var ly = y + 72 + (5 - k) * 30, bw2 = 150; x.fillStyle = g.dong === k + 1 ? K.mov : K.ink; if (g.lines[k]) x.fillRect(m - bw2 / 2, ly, bw2, 15); else { x.fillRect(m - bw2 / 2, ly, bw2 * .42, 15); x.fillRect(m + bw2 / 2 - bw2 * .42, ly, bw2 * .42, 15); } }
-          x.fillStyle = K.ink; x.font = font(36, true); x.fillText(g.name, m, y + 300);
+          x.fillStyle = K.ink; x.font = font(36, "s"); x.fillText(g.name, m, y + 300);
         });
         y += 340;
       }
-      if (d.verse) { y += 30; d.verse.forEach(function (t) { put(t, 46, false, K.ink, 80, true); }); y += 10; }
+      if (d.verse) { y += 30; d.verse.forEach(function (t) { put(t, 46, "s", K.ink, 80, true); }); y += 10; }
       (d.rows || []).forEach(function (r) { y += 34; put(r[0], 34, true, K.acc, 48); put(r[1], 40, false, K.ink, 62); });
       y += 76; if (go) { x.strokeStyle = K.line; x.lineWidth = 2; x.beginPath(); x.moveTo(P, y - 28); x.lineTo(W - P, y - 28); x.stroke(); }
-      put("🌸 梅花易數排盤　" + d.from, 28, false, K.mut, 34); put("僅供娛樂與自我反思，不是預言。", 28, false, K.mut, 42);
+      put("梅花易數排盤　" + d.from, 28, false, K.mut, 34); put("僅供娛樂與自我反思，不是預言。", 28, false, K.mut, 42);
+      if (go) {   // 朱印標誌
+        var lx = W - P - 76, ly2 = y - 66; x.fillStyle = K.acc; x.fillRect(lx, ly2, 76, 76); x.fillStyle = K.card;
+        for (var q = 0; q < 5; q++) { var an = -Math.PI / 2 + q * Math.PI * 2 / 5; x.beginPath(); x.arc(lx + 38 + 14.2 * Math.cos(an), ly2 + 38 + 14.2 * Math.sin(an), 10.4, 0, 7); x.fill(); }
+        x.fillStyle = K.acc; x.beginPath(); x.arc(lx + 38, ly2 + 38, 5.2, 0, 7); x.fill();
+      }
       return y + 100;
     }
     cv.width = W; cv.height = paint(false); x = cv.getContext("2d"); x.fillStyle = K.bg; x.fillRect(0, 0, W, cv.height);
-    x.fillStyle = K.card; x.fillRect(36, 36, W - 72, cv.height - 72); x.strokeStyle = K.line; x.lineWidth = 2; x.strokeRect(36, 36, W - 72, cv.height - 72); paint(true);
+    x.fillStyle = K.card; x.fillRect(36, 36, W - 72, cv.height - 72); x.strokeStyle = K.frame; x.lineWidth = 5; x.strokeRect(36, 36, W - 72, cv.height - 72); x.lineWidth = 2; x.strokeRect(50, 50, W - 100, cv.height - 100); paint(true);
     return cv;
   }
   function shareText(d, withQ) {
@@ -1282,6 +1330,12 @@
   // 先畫好圖，按「分享」時才能立刻送出（iPhone 要求分享必須緊接在點按之後）
   function paintShare() {
     var d = share.d; share.blob = null; $("#share-go").disabled = $("#share-save").disabled = true;
+    // 明體載入後再畫；載不到就用系統字
+    var words = d.title + (d.badge ? d.badge[1] : "") + (d.hex || []).map(function (g) { return g.name; }).join("") + (d.verse || []).join("");
+    var ready = document.fonts && document.fonts.load ? Promise.all(['600 40px "Meihua Serif"', '600 40px "Meihua Serif X"'].map(function (f) { return document.fonts.load(f, words); })).catch(function () {}) : Promise.resolve();
+    ready.then(function () { if (share.d === d) paintShareNow(d); });
+  }
+  function paintShareNow(d) {
     drawShare(d, $("#share-q").checked).toBlob(function (b) {
       if (share.d !== d || !b) return;
       share.blob = b; if (share.url) URL.revokeObjectURL(share.url); share.url = URL.createObjectURL(b); $("#share-img").src = share.url; $("#share-img").alt = shareText(d, $("#share-q").checked);
@@ -1303,14 +1357,17 @@
   var last = null, casting = false;
   function doCast() {
     if (casting) return;                                   // 防止連點造成重複紀錄
-    casting = true; setTimeout(function () { casting = false; }, 400);
+    casting = true;
     var got = collect();
     if (!got) { casting = false; return; }
     var question = $("#question").value.trim();
-    if (window.MeihuaTopics.crisis(question)) { showHelp($("#result")); casting = false; return; }
+    if (window.MeihuaTopics.crisis(question)) { last = null; showHelp($("#result")); casting = false; return; }
     var prev = question ? findRecentSame(question) : null;   // 一事一占：同題 24 小時內再占時提醒
     var res = C.cast(got.divination, got.when, prefs.monthMode, readYing());
     res.record_question = question; res.record_category = cat.id;
+    castFx(res, function () { casting = false; finishCast(res, question, prev); });
+  }
+  function finishCast(res, question, prev) {
     last = res;
     renderResult(res);
     var category = res.answer.topic; res.record_category = category;
@@ -1578,7 +1635,7 @@
       lqSect("這樣算到哪裡為止", "書中有寫的與沒寫的", "<ul><li>書中寫明的：八字取數成卦、卦爻配數（書中以豫卦得 4542 為例）、密碼換編號、加十分考刻、坤集的題目索引。</li><li>書中沒寫明的：怎麼從本命卦一步步推到父母、妻子、流年等各題的初刻條文。歷來說是師徒口傳，所以這裡不替你選，只列出候選條文。</li><li>六十四卦依此法只得出二十五個不同的數，同數的人很多，不能當成個人專屬的斷語。</li></ul>", false);
     $("#tb-age").addEventListener("change", function (e) { tb.age = +e.target.value; $("#tb-ages").innerHTML = tbAges(); });
     if (stay) return;
-    $("#tb-title").focus({ preventScroll: true }); $("#tb-birth").scrollIntoView({ block: "start" });
+    $("#tb-title").focus({ preventScroll: true }); toTop(foldBirth("tb", $("#tb-bform")));
   }
   function tbAges() { var r = tbAgeItems(tb.age); return '<p class="muted">旁標 ' + tb.age + " 歲的條文共 " + r.length + " 條，書中沒有說怎麼從中選出一條，只能逐條對照。</p>" + (r.length ? tbList(r, "a", 12) : ""); }
   function initTabs(ids, cb) {
@@ -1708,7 +1765,7 @@
     $("#sz-age").addEventListener("change", function (e) { sz.age = +e.target.value; $("#sz-ages").innerHTML = szAges(); });
     $$("#sz-birth [data-szf]").forEach(function (s) { s.addEventListener("change", function () { sz.fam[s.getAttribute("data-szf")] = s.value === "" ? undefined : +s.value; $("#sz-fam").innerHTML = szFam(); }); });
     if (stay) return;
-    $("#sz-title").focus({ preventScroll: true }); $("#sz-birth").scrollIntoView({ block: "start" });
+    $("#sz-title").focus({ preventScroll: true }); toTop(foldBirth("sz", $("#sz-bform")));
   }
   function szAgeOpts() { var o = "", a = Math.min(84, Math.max(13, sz.age)); sz.age = a; for (var i = 13; i <= 84; i++) o += '<option value="' + i + '"' + (i === a ? " selected" : "") + ">" + i + " 歲</option>"; return o; }
   function szAges() { var Z = window.Shaozi, c = Z.ageCell(sz.age); return szUl([szItem(Z.at(17, c[0], c[1]), "順利"), szItem(Z.at(18, c[0], c[1]), "不順")]) + '<p class="muted">同一歲數有好壞兩條，書中沒有寫怎麼選。</p>'; }
@@ -1802,7 +1859,6 @@
 
   function init() {
     applyTheme();
-    $("#theme-toggle").addEventListener("click", function () { setTheme(isDarkNow() ? "light" : "dark", true); });
     $("#pref-theme").addEventListener("change", function (e) { setTheme(e.target.value, true); });
     syncNavH();
     window.addEventListener("resize", syncNavH);
@@ -1869,14 +1925,19 @@
     $("#prefs-checks").innerHTML = SHOW_ITEMS.map(function (it) {
       return '<label><input type="checkbox" data-show="' + it[0] + '"' + (prefs.show[it[0]] ? " checked" : "") + "> " + it[1] + "</label>";
     }).join("");
+    function paintMode() { $$('input[name="pref-mode"]').forEach(function (x) { x.checked = x.value === prefs.mode; }); $("#prefs-items").hidden = prefs.mode === "simple"; }
+    paintMode();
+    $$('input[name="pref-mode"]').forEach(function (x) { x.addEventListener("change", function () { prefs.mode = x.value; savePrefs(); paintMode(); if (last) renderResult(last, { noScroll: true }); if (zw.ch) { zwDraw(); zwGe(); } }); });
+    $("#pref-poem").checked = !!prefs.show.poem;
+    $("#pref-poem").addEventListener("change", function (e) { prefs.show.poem = e.target.checked; savePrefs(); poemStrip(); });
     $("#pref-monthMode").value = prefs.monthMode;
     $("#pref-autosave").checked = !!prefs.autosave;
     $("#btn-prefs").addEventListener("click", function () { navigate("prefs"); });
-    $("#btn-home").addEventListener("click", function () { navigate("home"); });
+    $("#btn-home").addEventListener("click", function () { if (currentView === "home" && $("#cast-card").hidden) openForm($("#cast-card")); else navigate("home"); });   // 已在起卦頁時再按一次：回到提問
     document.addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) navigate(b.getAttribute("data-go")); });
     $("#prefs-checks").addEventListener("change", function (e) {
       var k = e.target.getAttribute("data-show"); if (!k) return;
-      prefs.show[k] = e.target.checked; savePrefs(); if (k === "poem") { poemStrip(); return; } if (last) renderResult(last, { noScroll: true }); if (zw.ch) { zwDraw(); zwGe(); }
+      prefs.show[k] = e.target.checked; savePrefs(); if (last) renderResult(last, { noScroll: true }); if (zw.ch) { zwDraw(); zwGe(); }
     });
     $("#pref-monthMode").addEventListener("change", function (e) {
       prefs.monthMode = e.target.value; savePrefs();
