@@ -78,11 +78,11 @@
     <section class="card view" id="view-lingqi" hidden>
       <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>靈棋經占</h2>
-      <p class="muted">古法「十二棋」：十二顆棋，四顆寫「上」、四顆寫「中」、四顆寫「下」，擲出後只看字面朝上的，數各有幾顆，共 125 卦，直接看卦辭，不用推算體用。與梅花易數是不同的占法。</p>
+      <p class="muted">像廟裡抽籤：心裡想著一件事，按一下，看抽到哪一段籤詩和它的白話。古法是擲十二顆棋，看哪幾顆的字朝上，一共有 125 種結果。</p>
       <label class="field">想問的事（選填）
         <input id="lq-question" type="text" maxlength="100" placeholder="例如：這次投資可以嗎？" autocomplete="off">
       </label>
-      <button type="button" class="primary" id="lq-toss">擲十二棋</button>
+      <button type="button" class="primary" id="lq-toss">擲棋抽一卦</button>
       <details class="lq-manual">
         <summary>我有實體棋子：手動輸入結果</summary>
         <p class="muted">數一數字面朝上的棋子：寫「上」的有幾顆、寫「中」的有幾顆、寫「下」的有幾顆（各 0 到 4）。</p>
@@ -105,6 +105,13 @@
           <label class="field">出生日期（西曆）<input type="date" id="hl-date" min="1900-01-01" max="2099-12-31" required></label>
           <label class="field">出生時間<input type="time" id="hl-time" required></label>
         </div>
+        <details class="lq-manual notime">
+          <summary>不知道幾點出生？</summary>
+          <p>少了出生時間，這個方法就排不出來；隨便填一個時間，排出來的會是別人的。</p>
+          <p>不用很準，知道大概在哪兩個小時就夠了，例如 7 點到 9 點之間就填 8:00。可以問家人，或看出生證明書。</p>
+          <p>真的查不到，可以改用不需要生辰的方法：</p>
+          <div class="row"><button type="button" data-go="home">梅花易數（問一件事）</button><button type="button" data-go="lingqi">靈棋占（像抽籤）</button></div>
+        </details>
         <fieldset class="hl-sex"><legend>性別（書中男女排法不同）</legend>
           <label><input type="radio" name="hl-sex" value="m" required> 男</label>
           <label><input type="radio" name="hl-sex" value="f"> 女</label>
@@ -114,7 +121,7 @@
           <p><label class="chk"><input type="checkbox" id="hl-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
-        <p><label class="chk"><input type="checkbox" id="hl-remember"> 記住生辰（與其他生辰頁共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="hl-remember"> 記住生辰，下次打開不用再填（只存在這台裝置，不會上傳；不勾選，關掉 App 就忘記）</label></p>
         <button type="submit" class="primary" id="hl-go">排河洛命卦</button>
         <p class="error" id="hl-err" role="alert" hidden></p>
       </form>
@@ -130,6 +137,13 @@
           <label class="field">出生日期（西曆）<input type="date" id="zw-date" min="1900-01-01" max="2099-12-31" required></label>
           <label class="field">出生時間<input type="time" id="zw-time" required></label>
         </div>
+        <details class="lq-manual notime">
+          <summary>不知道幾點出生？</summary>
+          <p>少了出生時間，這個方法就排不出來；隨便填一個時間，排出來的會是別人的。</p>
+          <p>不用很準，知道大概在哪兩個小時就夠了，例如 7 點到 9 點之間就填 8:00。可以問家人，或看出生證明書。</p>
+          <p>真的查不到，可以改用不需要生辰的方法：</p>
+          <div class="row"><button type="button" data-go="home">梅花易數（問一件事）</button><button type="button" data-go="lingqi">靈棋占（像抽籤）</button></div>
+        </details>
         <fieldset class="hl-sex"><legend>性別（大限、小限的方向依性別不同）</legend>
           <label><input type="radio" name="zw-sex" value="m" required> 男</label>
           <label><input type="radio" name="zw-sex" value="f"> 女</label>
@@ -143,7 +157,7 @@
           <label><input type="radio" name="zw-mode" value="book" checked> 照《紫微斗數全書》</label>
           <label><input type="radio" name="zw-mode" value="common"> 通行排法（多數軟體）</label>
         </fieldset>
-        <p><label class="chk"><input type="checkbox" id="zw-remember"> 記住生辰（與其他生辰頁共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="zw-remember"> 記住生辰，下次打開不用再填（只存在這台裝置，不會上傳；不勾選，關掉 App 就忘記）</label></p>
         <button type="submit" class="primary" id="zw-go">排紫微命盤</button>
         <p class="error" id="zw-err" role="alert" hidden></p>
       </form>
@@ -303,6 +317,13 @@
           <label class="field">出生日期（西曆）<input type="date" id="tb-date" min="1900-01-01" max="2099-12-31" required></label>
           <label class="field">出生時間<input type="time" id="tb-time" required></label>
         </div>
+        <details class="lq-manual notime">
+          <summary>不知道幾點出生？</summary>
+          <p>少了出生時間，這個方法就排不出來；隨便填一個時間，排出來的會是別人的。</p>
+          <p>不用很準，知道大概在哪兩個小時就夠了，例如 7 點到 9 點之間就填 8:00。可以問家人，或看出生證明書。</p>
+          <p>真的查不到，可以改用不需要生辰的方法：</p>
+          <div class="row"><button type="button" data-go="home">梅花易數（問一件事）</button><button type="button" data-go="lingqi">靈棋占（像抽籤）</button></div>
+        </details>
         <fieldset class="hl-sex"><legend>性別（排卦時男女上下不同）</legend>
           <label><input type="radio" name="tb-sex" value="m" required> 男</label>
           <label><input type="radio" name="tb-sex" value="f"> 女</label>
@@ -312,7 +333,7 @@
           <p><label class="chk"><input type="checkbox" id="tb-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
-        <p><label class="chk"><input type="checkbox" id="tb-remember"> 記住生辰（與其他生辰頁共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="tb-remember"> 記住生辰，下次打開不用再填（只存在這台裝置，不會上傳；不勾選，關掉 App 就忘記）</label></p>
         <button type="submit" class="primary">起數</button>
         <p class="error" id="tb-err" role="alert" hidden></p>
         </form>
@@ -350,6 +371,13 @@
           <label class="field">出生日期（西曆）<input type="date" id="sz-date" min="1900-01-01" max="2099-12-31" required></label>
           <label class="field">出生時間<input type="time" id="sz-time" required></label>
         </div>
+        <details class="lq-manual notime">
+          <summary>不知道幾點出生？</summary>
+          <p>少了出生時間，這個方法就排不出來；隨便填一個時間，排出來的會是別人的。</p>
+          <p>知道是哪一個時辰（兩小時內）就可以先排，但這一頁有些表要細到十五分鐘，差一點就會查到別條。可以問家人，或看出生證明書。</p>
+          <p>真的查不到，可以改用不需要生辰的方法：</p>
+          <div class="row"><button type="button" data-go="home">梅花易數（問一件事）</button><button type="button" data-go="lingqi">靈棋占（像抽籤）</button></div>
+        </details>
         <fieldset class="hl-sex"><legend>性別（男女查的表不同，大運順逆也不同）</legend>
           <label><input type="radio" name="sz-sex" value="m" required> 男</label>
           <label><input type="radio" name="sz-sex" value="f"> 女</label>
@@ -359,7 +387,7 @@
           <p><label class="chk"><input type="checkbox" id="sz-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
-        <p><label class="chk"><input type="checkbox" id="sz-remember"> 記住生辰（與其他生辰頁共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="sz-remember"> 記住生辰，下次打開不用再填（只存在這台裝置，不會上傳；不勾選，關掉 App 就忘記）</label></p>
         <button type="submit" class="primary">查條文</button>
         <p class="error" id="sz-err" role="alert" hidden></p>
         </form>

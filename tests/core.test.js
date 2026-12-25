@@ -337,7 +337,7 @@ test("白話解讀：與計算結果一致（外應調整、月令提醒、先�
   for (let u = 1; u <= 8 && !found; u++) for (let l = 1; l <= 8 && !found; l++) for (let d = 1; d <= 6 && !found; d++) {
     const c = C.cast(C.fromManual(u, l, d), w, "solar");
     if (C.LADDER.indexOf(c.overall.level) >= 4 && (c.analysis.tiState === "囚" || c.analysis.tiState === "死")) {
-      found = 1; assert.ok(c.plain.headline.includes("力量偏弱")); assert.ok(c.plain.advice.some(t => t.includes("時機偏弱")));
+      found = 1; assert.ok(c.plain.headline.includes("力量偏弱")); assert.ok(c.plain.advice.some(t => t.includes("這個月你的力量偏弱，可以做")));
     }
   }
   assert.ok(found, "應該要存在偏吉但月令弱的組合");

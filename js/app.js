@@ -363,9 +363,10 @@
     bar.hidden = false; form.hidden = true; form.parentNode.classList.add("has-result");
     return bar;
   }
-  function openForm(form) {
+  function openForm(form, quiet) {
     var bar = form.previousElementSibling; if (bar && bar.classList.contains("formbar")) bar.hidden = true;
     form.hidden = false; form.parentNode.classList.remove("has-result");
+    if (quiet) return;                                      // 只打開表單，不搶焦點、不捲動
     var f = $("input", form); if (f) f.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
@@ -468,6 +469,49 @@
   }
 
   // 結果頁：上方「結論卡」（一個綜合吉凶 + 一句話 + 四條理由 + 三卦），下方「依據」預設折疊
+  // 爻辭的比方和結論方向相反時，說明怎麼一起看
+  function yaoBridge(t, level) {
+    var li = C.LADDER.indexOf(level), stop = /不要|不宜|不可|不能|別|凶|危險|後悔|有害|等待|停|災|險|沒有好處|可惜/.test(t), go = /吉|有利|順利|收穫|成功|好處/.test(t);
+    if (li >= 4 && stop) return "這句比結論保守，當成提醒就好：可以照結論去做，從小步開始。";
+    if (li <= 2 && go && !stop) return "這句比結論樂觀，但整體還有阻力，先照結論放慢。";
+    return "結論以最上面為準。";
+  }
+  // 改問的按鈕：按下去就把問題換掉並重新起卦
+  function askBtns(list) { return '<span class="asks">' + list.map(function (q) { return '<button type="button" data-ask="' + esc(q) + '">' + esc(q) + "</button>"; }).join("") + "</span>"; }
+  function bindAsk(el, topic) {
+    $$("[data-ask]", el).forEach(function (b) { b.addEventListener("click", function () {
+      $("#question").value = b.getAttribute("data-ask");
+      var g = window.MeihuaTopics.guess($("#question").value), keep = topic && topic !== "其他" && topic !== "健康" ? topic : "";
+      setCat(g || keep, !g && !!keep); doCast();
+    }); });
+  }
+  // 起卦前先說一聲（這題卦答不了、同一題剛問過）：o = { title, body, btns: [[文字, 動作, 主要按鈕?]] }
+  function askFirst(box, o) {
+    box.innerHTML = '<section class="card conclusion askfirst" aria-labelledby="ask-title"><h2 id="ask-title" class="big" tabindex="-1">' + esc(o.title) + "</h2><p>" + esc(o.body) + "</p>" + (o.html || "") +
+      '<div class="row">' + o.btns.map(function (b, i) { return '<button type="button" data-af="' + i + '"' + (b[2] ? ' class="primary"' : "") + ">" + esc(b[0]) + "</button>"; }).join("") + '</div><p class="muted">還沒有起卦，也沒有留下紀錄。</p></section>';
+    $$("[data-af]", box).forEach(function (b) { b.addEventListener("click", function () { box.innerHTML = ""; o.btns[+b.getAttribute("data-af")][1](); }); });
+    toTop(box); $("#ask-title").focus({ preventScroll: true }); announce(o.title);
+  }
+  function agoText(ts) {
+    var m = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
+    return m < 2 ? "剛剛" : m < 60 ? m + " 分鐘前" : Math.floor(m / 60) + " 小時前";
+  }
+  // 卦答不了，或 24 小時內問過同一題：先問使用者，回傳 true 表示已攔下；go(卦答不了但仍要起) 由使用者選擇後呼叫
+  function pauseFirst(box, question, input, skip, go) {
+    var no = question && skip < 1 ? window.MeihuaTopics.cannot(question) : null, prev = question && skip < 2 ? findRecentSame(question) : null;
+    if (no) {
+      askFirst(box, { title: no.title, body: no.why, html: no.ask.length ? '<p><b>可以改問</b></p>' + askBtns(no.ask) : "<p>" + esc(no.hint) + "</p>",
+        btns: [["我自己改一下", function () { input.focus(); toTop(input); if (input.select) input.select(); }], ["照原來的問", function () { go(1); }]] });
+      return true;
+    }
+    if (prev) {
+      var nm = prev.summary && prev.summary.ben ? "，得到「" + prev.summary.ben + "」" : "";
+      askFirst(box, { title: "這件事" + agoText(prev.ts) + "問過了", body: "上次是" + agoText(prev.ts) + "問的" + nm + "。傳統上一件事只占一次，以第一次為準；一直重問，只會越問越亂。",
+        btns: [["看上次的結果", function () { openRecord(prev); }, true], ["還是要再問", function () { go(2); }]] });
+      return true;
+    }
+    return false;
+  }
   function renderResult(res, opts) {
     opts = opts || {};
     var h = res.hexagram, a = res.analysis, m = res.month, show = shown(), o = res.overall, sm = res.plain, yg = res.ying;
@@ -480,27 +524,28 @@
     var an = res.answer = window.MeihuaTopics.answer(res, res.record_category, res.record_question);
     out += '<section class="card conclusion" aria-labelledby="result-title">' +
       '<h2 id="result-title" class="big" tabindex="-1">' + esc(an.title) + "</h2>" +
-      (an.health ? "" : '<p class="sub2 ansline"><span class="badge ' + o.tone + '">' + o.symbol + " " + o.level + "</span> <b>" + esc(an.path) + "</b></p>") +
+      (an.mute ? "" : '<p class="sub2 ansline"><span class="badge ' + o.tone + '">' + o.symbol + " " + o.level + "</span> <b>" + esc(an.path) + "</b></p>") +
+      ((an.topic === "其他" || an.topic === "家庭") && res.record_question && !an.mute ? '<p class="muted askill">如果問的是生病或身體的事，請不要照上面的結論做。<button type="button" class="linkbtn" id="ans-ill">這是身體的事</button></p>' : "") +
       '<dl class="ans"><dt>為什麼</dt><dd>' + esc(an.why) + (an.quote ? '<span class="muted">書中' + (an.onlyNow ? "只看眼前這一層時" : "") + '說：「' + esc(an.quote.replace(/。$/, "")) + "」（" + esc(an.src) + "）</span>" : "") + "</dd>" +
-      "<dt>可以怎麼做</dt><dd>" + esc(an.act) + "</dd>" + (an.where ? "<dt>往哪裡找</dt><dd>" + esc(an.where) + '<span class="muted">書中以變卦定失物的方位，這裡照錄大意。</span></dd>' : "") + "</dl>" +
+      "<dt>可以怎麼做</dt><dd>" + (an.ask && an.ask.length ? "換個問法，再起一卦：" + askBtns(an.ask) : esc(an.act)) + (an.mute && !an.health ? '<button type="button" class="linkbtn" id="ans-plain">不是這個意思，照一般問題回答</button>' : "") + "</dd>" + (an.where ? "<dt>往哪裡找</dt><dd>" + esc(an.where) + '<span class="muted">書中以變卦定失物的方位，這裡照錄大意。</span></dd>' : "") + "</dl>" +
       (an.note ? '<p class="muted">' + esc(an.note) + "</p>" : "") +
       '<div class="row btnrow2"><button type="button" id="btn-share">分享／存成圖片</button><button type="button" id="btn-again">再問一件事</button></div>' +
       '<label class="field ansc">不是問這類的事？改成<select id="ans-cat">' + window.MeihuaTopics.LIST.map(function (t) { return "<option" + (t.id === an.topic ? " selected" : "") + ' value="' + t.id + '">' + t.id + (t.id === "其他" ? "" : "（" + t.hint + "）") + "</option>"; }).join("") + "</select></label>" +
       '<h3 class="guah">得到的卦</h3>' +
-      '<div class="grid3">' + hexCard("現在", h.lines, h.dong, h.num.ben, h.name.ben, an.health ? "" : "ben") +
-      hexCard("過程", h.hu.lines, 0, h.num.hu, h.name.hu, an.health ? "" : "hu") + hexCard("最後", h.bian.lines, 0, h.num.bian, h.name.bian, an.health ? "" : "bian") + "</div>" +
-      '<p id="hex-say" class="hexsay" aria-live="polite"></p><p class="muted">' + (an.health ? "" : "點一個卦看它的意思。") + "卦象是卦名本來的主題，不是說一定會發生。</p>" +
+      '<div class="grid3">' + hexCard("現在", h.lines, h.dong, h.num.ben, h.name.ben, an.mute ? "" : "ben") +
+      hexCard("過程", h.hu.lines, 0, h.num.hu, h.name.hu, an.mute ? "" : "hu") + hexCard("最後", h.bian.lines, 0, h.num.bian, h.name.bian, an.mute ? "" : "bian") + "</div>" +
+      '<p id="hex-say" class="hexsay" aria-live="polite"></p><p class="muted">' + (an.mute ? "" : "點一個卦看它的意思。") + "卦象是卦名本來的主題，不是說一定會發生。</p>" +
       '<p class="muted meta basis">卦是照《梅花易數》的規則推算的；上面的白話、建議與「可以／先緩」的說法是本程式寫的。占卦不能預知未來，重要的決定請看實際情況。</p>' +
       '<p class="muted meta">' + esc(METHOD_LABEL[res.divination.method] || "") + " · " + esc(fmtWhen(res.when)) + "</p></section>";
 
     // ---- 依據（可折疊）----
     if (show.plain) {
       var ph0 = C.plainHex(h.num.ben), pyao = ph0.yao[h.dong - 1];
-      out += sect("plain", "多說一點", an.health ? "這一爻在說什麼" : "四個方面、現在到哪個階段",
+      out += sect("plain", "多說一點", an.mute ? "這一爻在說什麼" : "四個方面、現在到哪個階段",
         (pyao ? '<p class="plain"><b>這一爻的古代比方</b>（' + esc(benInfo.yao[h.dong - 1].pos) + "爻）：" + esc(pyao) + "</p>" +
           (ph0.altYao[h.dong - 1] ? '<p class="plain alt"><b>另有一說</b>：' + esc(ph0.altYao[h.dong - 1]) + "</p>" : "") +
-          '<p class="muted">這是三千年前的占辭，說的是古代的打獵、戰爭、婚嫁，當成比喻來讀，不是說你會遇到那件事。結論以最上面為準。</p>' : "") +
-        (an.health ? "" : "<h3>四個方面</h3>" + '<ul class="reasons">' + sm.reasons.filter(function (x) { return x.label !== "外在" || o.applied; }).map(function (x) {
+          '<p class="muted">這是三千年前的占辭，說的是古代的打獵、戰爭、婚嫁，當成比喻來讀，不是說你會遇到那件事。' + (an.mute ? "" : yaoBridge(pyao, o.level)) + "</p>" : "") +
+        (an.mute ? "" : "<h3>四個方面</h3>" + '<ul class="reasons">' + sm.reasons.filter(function (x) { return x.label !== "外在" || o.applied; }).map(function (x) {
           return '<li class="' + x.tone + '"><span class="rl ' + x.tone + '">' + symOf(x.tone) + " " + x.label + "</span><span>" + esc(x.text) + "</span></li>"; }).join("") + "</ul>" +
         "<h3>現在到哪個階段</h3><p>" + esc(sm.stage) + "。" + esc(sm.advice[1]) + "</p>") +
         "<details><summary>名詞對照：體、用、互、變是什麼意思？</summary><dl class=\"terms\">" + sm.terms.map(function (t) { return "<dt>" + esc(t[0]) + "</dt><dd>" + esc(t[1]) + "</dd>"; }).join("") + "</dl>" +
@@ -518,7 +563,7 @@
       var trs = rows.map(function (r, i) {
         var t = T[r[1]], it = r[2], st = C.stateOf(t.elem, m.season);
         return "<tr" + (i === 0 ? ' class="hl"' : "") + "><td>" + r[0] + "</td><td>" + t.name + "（" + t.nature + "）</td><td>" + t.elem + "</td><td>" +
-          (it ? '<span class="' + it.rel.tone + '">' + symOf(it.rel.tone) + " " + it.rel.label + "</span>" : "—") + "</td><td>" + st + "</td></tr>";
+          (it ? (an.mute ? it.rel.label : '<span class="' + it.rel.tone + '">' + symOf(it.rel.tone) + " " + it.rel.label + "</span>") : "—") + "</td><td>" + st + "</td></tr>";
       }).join("");
       out += sect("tiyong", "體用生剋表", "體" + trigName(h.tiId) + " · 用" + trigName(h.yongId) + " · " + a.items[0].rel.label,
         '<div class="tablewrap"><table><thead><tr><th>角色</th><th>卦</th><th>五行</th><th>與體關係</th><th>月令態</th></tr></thead><tbody>' + trs + "</tbody></table></div>" +
@@ -539,7 +584,7 @@
         (m.mode === "lunar" ? "目前以農曆月份計（正月建寅）。" : "目前以節氣計月令。") + "</p>");
     }
 
-    if (show.ying) {
+    if (show.ying && !an.mute) {
       var yrows = yg.items.map(function (it) {
         return "<tr><td>" + it.title + "</td><td>" + esc(it.detail) + '</td><td><span class="' + it.rel.tone + '">' + symOf(it.rel.tone) + " " + it.rel.label + '</span></td><td class="' + it.rel.tone + '">' + it.verdict + "</td></tr>" +
           (it.note ? '<tr><td></td><td colspan="3" class="muted">' + esc(it.note) + "</td></tr>" : "");
@@ -554,7 +599,7 @@
         '<p class="muted">依〈十應目論〉（p.112）：內外皆吉斷吉，皆凶斷凶；內吉外凶，吉被破；內凶外吉，凶可解。須詳理，不可膠柱鼓瑟。</p>');
     }
 
-    if (show.verdict) {
+    if (show.verdict && !an.mute) {
       var parts = a.parts.map(function (p) {
         return "<tr><td>" + esc(p.label) + '</td><td class="num ' + (p.score > 0 ? "good" : (p.score < 0 ? "bad" : "")) + '">' + (p.score > 0 ? "+" : "") + p.score + "</td></tr>";
       }).join("");
@@ -613,13 +658,21 @@
     }
     sayHex("ben");
     $$("[data-hex]", el).forEach(function (b) { b.addEventListener("click", function () { sayHex(b.getAttribute("data-hex")); }); });
+    bindAsk(el, an.topic);
+    if ($("#ans-plain")) $("#ans-plain").addEventListener("click", function () {
+      res.record_plain = true; renderResult(res, { noScroll: true });
+      if (res.record_id) patchRecord(res.record_id, { summary: makeRecord(res, "", "").summary });
+      $("#result-title").focus({ preventScroll: true }); announce(res.answer.title);
+    });
     $("#btn-share").addEventListener("click", function () { openShare(shareOfCast(res)); });
     $("#btn-again").addEventListener("click", function () { $("#question").value = ""; setCat("", false); openForm($("#cast-card")); });
-    $("#ans-cat").addEventListener("change", function (e) {
-      res.record_category = e.target.value; renderResult(res, { noScroll: true });
+    if ($("#ans-ill")) $("#ans-ill").addEventListener("click", function () { $("#ans-cat").value = "健康"; reCat("健康"); $("#result-title").focus({ preventScroll: true }); });
+    $("#ans-cat").addEventListener("change", function (e) { reCat(e.target.value); $("#ans-cat").focus({ preventScroll: true }); });
+    function reCat(id) {
+      res.record_category = id; renderResult(res, { noScroll: true });
       if (res.record_id) patchRecord(res.record_id, { category: res.answer.topic, summary: makeRecord(res, "", "").summary });
-      $("#ans-cat").focus({ preventScroll: true }); announce(res.answer.title);
-    });
+      announce(res.answer.title);
+    }
     if (!opts.noScroll) {
       // 新結果：捲到結論卡、把焦點移到結論標題，並用簡短的一句話通知螢幕閱讀器（而不是朗讀整頁）
       toTop(foldForm($("#cast-card"), res.record_question || "（沒有寫問題）"));
@@ -660,7 +713,7 @@
       question: question, category: category, method: res.divination.method,
       divination: { method: res.divination.method, upper: res.divination.upper, lower: res.divination.lower, dong: res.divination.dong, input: res.divination.input, steps: res.divination.steps },
       monthMode: prefs.monthMode, ying: res.yingInputs || {},
-      summary: { ben: h.name.ben, hu: h.name.hu, bian: h.name.bian, level: res.overall.level, inner: res.analysis.level, total: res.analysis.total, answer: res.answer && !res.answer.health ? res.answer.title : "" }
+      summary: { ben: h.name.ben, hu: h.name.hu, bian: h.name.bian, level: res.overall.level, inner: res.analysis.level, total: res.analysis.total, answer: res.answer && !res.answer.mute ? res.answer.title : "" }
     };
   }
 
@@ -730,11 +783,11 @@
   }
   function histRow(r) {
     var sm = r.summary || {};
-    var lvlOk = C.LADDER.indexOf(sm.level) >= 0 && r.category !== "健康";
+    var mute = window.MeihuaTopics.mute(r.category, r.question), lvlOk = C.LADDER.indexOf(sm.level) >= 0 && !mute;
     var badge = lvlOk ? ' <span class="badge ' + C.levelTone(sm.level) + '">' + C.levelSymbol(sm.level) + " " + esc(sm.level) + "</span>" : "";
     var label = esc(r.question || "（沒有寫問題）");
     var tail = r.method === "lingqi" ? "靈棋經・" + esc(sm.ben || "") + "（" + esc(sm.label || "") + "）" : esc(sm.ben || "") + " → " + esc(sm.bian || "");
-    return '<li><div><div class="q">' + label + badge + "</div>" + (sm.answer ? "<div>" + esc(sm.answer) + "</div>" : "") + '<div class="meta2">' + esc(fmtWhen(new Date(r.ts || r.whenISO)).replace("（臺北）", "")) +
+    return '<li><div><div class="q">' + label + badge + "</div>" + (sm.answer && !mute ? "<div>" + esc(sm.answer) + "</div>" : "") + '<div class="meta2">' + esc(fmtWhen(new Date(r.ts || r.whenISO)).replace("（臺北）", "")) +
       (r.category ? " · " + esc(r.category) : "") + " · " + tail + "</div></div>" +
       '<div class="hist-actions"><button type="button" data-open="' + esc(r.id) + '">開啟</button>' +
       '<button type="button" class="danger" data-del="' + esc(r.id) + '" aria-label="刪除：' + label + '">刪除</button></div>' + outcomeHtml(r) + "</li>";
@@ -794,7 +847,8 @@
     var d = rec.divination, when = new Date(rec.whenISO || rec.ts);
     var res = C.cast(d, when, rec.monthMode || prefs.monthMode, rec.ying || {});
     res.record_question = rec.question; res.record_category = rec.category || ""; res.record_id = rec.id;
-    last = res; $("#question").value = rec.question || ""; setCat(rec.category || "", !!rec.category);
+    if (res.record_category === "其他" && window.MeihuaTopics.guess(rec.question) === "健康") res.record_category = "健康";   // 舊版漏判的健康問題
+    last = res; $("#question").value = rec.question || ""; setCat(res.record_category, !!res.record_category); cat.used = true;
     navigate("home");
     renderResult(res);
   }
@@ -844,22 +898,28 @@
     var pl = shown().plain && window.LingqiPlain ? window.LingqiPlain[div.code] : null;
     var TONE = { good: ["good", "▲ 偏吉"], mixed: ["warn", "● 吉凶互見"], bad: ["bad", "▼ 偏凶"] };
     var tone = pl ? TONE[pl.tone] : null;
+    // 談病況的句子收起來；問的是身體的事，就不顯示吉凶與白話斷語
+    var sick = window.MeihuaTopics.guess(question) === "健康", mute = sick || !!window.MeihuaTopics.cannot(question), ILL = /病|疾|死|壽|喪|醫/;
+    if (mute) tone = null;
+    var ills = pl ? pl.topics.filter(function (x) { return ILL.test(x); }) : [], rest = pl ? pl.topics.filter(function (x) { return !ILL.test(x); }) : [];
+    var ILLNOTE = "這些是古人的說法，不能當成診斷，也請不要照著決定要不要就醫。身體不舒服，請看醫生。";
     var plainBody = pl ?
       "<p><strong>" + esc(pl.t) + "</strong></p><p>" + esc(pl.p) + "</p>" +
-      "<h3>建議</h3><p>" + esc(pl.tip) + "</p>" +
-      "<h3>各類事情（書中提到的）</h3><ul>" + pl.topics.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+      "<h3>建議</h3><p>" + esc(pl.tip) + "</p>" + (ILL.test(pl.t + pl.p + pl.tip) ? '<p class="muted">上面提到病況的地方，' + ILLNOTE.slice(2) + "</p>" : "") +
+      (rest.length ? "<h3>各類事情（書中提到的）</h3><ul>" + rest.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") +
+      (ills.length ? '<details class="lq-ill"><summary>書中也提到病況（不能當成診斷）</summary><p>' + ILLNOTE + "</p><ul>" + ills.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></details>" : "") +
       '<p class="muted">傾向是依書中的斷語整理，不是原書標示；古人各家判語常有出入，這裡取大意。白話為本程式撰寫的意譯，未經第二人校對，請以原文為準。</p>' : "";
     var html = '<section class="card conclusion" aria-labelledby="lq-title">' +
       '<div class="concl-top"><h2 id="lq-title" class="big" tabindex="-1">' + esc(e.name) + "</h2>" +
       (tone ? '<span class="badge lg ' + tone[0] + '">' + tone[1] + "</span>" : "") +
       '<span class="badge">' + esc(lab) + "</span></div>" +
       '<p class="sub2">' + (order && div.code !== "000" ? "第 " + order + " 卦 · " : "") + esc(e.aura || "") + "</p>" +
-      '<p class="oneline"><strong>' + esc(pl ? pl.t : (e.label || "吉凶未分，靜默自守")) + "</strong></p>" +
+      (sick ? '<dl class="ans"><dt>身體的事，請先問醫生</dt><dd>籤詩不能判斷病情，所以這裡不下好壞的結論。有症狀就去看診；已經在治療的，照醫生的安排做。</dd></dl>' : mute ? '<dl class="ans"><dt>這一題，籤詩答不出來</dt><dd>' + esc(window.MeihuaTopics.cannot(question).why) + "</dd></dl>" : '<p class="oneline"><strong>' + esc(pl ? pl.t : (e.label || "吉凶未分，靜默自守")) + "</strong></p>") +
       '<blockquote class="lq-xiang"><b>象曰</b>（原文）：' + esc(e.xiang) + "</blockquote>" +
-      (e.sum && !pl ? "<p><b>綜合說明</b>：" + esc(e.sum) + "</p>" : "") +
+      (e.sum && !pl && !mute ? "<p><b>綜合說明</b>：" + esc(e.sum) + "</p>" : "") +
       lqPieces(div.faces) +
       '<p class="muted meta">' + esc(question || "（未填事由）") + " · 靈棋經 · " + esc(fmtWhen(new Date(whenISO || Date.now()))) + '</p><div class="row"><button type="button" id="lq-share">分享／存成圖片</button></div></section>' +
-      (pl ? lqSect("白話解讀", previewText(pl.p, 16), plainBody, true) : "") +
+      (pl ? lqSect("白話解讀", mute ? "籤詩的大意，和你問的事無關" : previewText(pl.p, 16), plainBody, !mute) : "") +
       lqSect("原文與各家注解（古文）", "象曰、顏何陳劉、綜合說明",
         '<p class="lq-note"><b>象名</b>' + esc(e.label || "") + "</p>" + (e.sum ? '<p class="lq-note"><b>綜合</b>' + esc(e.sum) + "</p>" : "") +
         lqNote("yan", "顏曰", e.yan) + lqNote("he", "何曰", e.he) + lqNote("chen", "陳曰", e.chen) + lqNote("liu", "劉曰", e.liu) +
@@ -868,7 +928,7 @@
       '<p class="muted">《靈棋經》為古代占書，作者舊題東方朔，多屬傳說；僅供參考與娛樂，請依事理自行判斷。</p>';
     var box = $("#lq-result"); box.innerHTML = html;
     $("#lq-share").addEventListener("click", function () {
-      openShare({ q: question || "", title: e.name, badge: tone ? [tone[0] === "good" ? "good" : tone[0], tone[1]] : null, sub: "", rows: pl ? [["大意", pl.t + "。" + pl.p], ["建議", pl.tip], ["原文", e.xiang]] : [["原文", e.xiang]], from: "《靈棋經》" });
+      openShare({ q: question || "", title: e.name, badge: tone ? [tone[0] === "good" ? "good" : tone[0], tone[1]] : null, sub: "", rows: pl && !mute ? [["大意", pl.t + "。" + pl.p], ["建議", pl.tip], ["原文", e.xiang]] : [["原文", e.xiang]], from: "《靈棋經》" });
     });
     $("#lq-title").focus({ preventScroll: true });
     try { box.scrollIntoView({ block: "start", behavior: "auto" }); } catch (err) { /* 忽略 */ }
@@ -881,20 +941,17 @@
       renderLq(div, question, whenISO);
     });
   }
-  function doLq(div) {
+  function doLq(make, skip) {
+    skip = +skip || 0;
     if (casting) return;
     casting = true; setTimeout(function () { casting = false; }, 400);
     var question = $("#lq-question").value.trim();
     if (window.MeihuaTopics.crisis(question)) { showHelp($("#lq-result")); casting = false; return; }
-    var prev = question ? findRecentSame(question) : null;
-    var now = new Date();
+    if (pauseFirst($("#lq-result"), question, $("#lq-question"), skip, function (n) { casting = false; doLq(make, n); })) { bindLqAsk(make); casting = false; return; }
+    var div = make(), now = new Date();
     showLq(div, question, now.toISOString());
     ensureLq(function (ok) {
       if (!ok) return;
-      if (prev) {
-        var hrs = Math.max(1, Math.round((Date.now() - new Date(prev.ts).getTime()) / 3600000));
-        toast("同一件事 " + hrs + " 小時前已占過。傳統講究一事一占，以第一次為準。", "看上次", function () { openRecord(prev); }, 9000);
-      }
       if (prefs.autosave) {
         var e = window.LingqiData.ENTRIES[div.code];
         var rec = {
@@ -909,18 +966,21 @@
       }
     });
   }
+  function bindLqAsk(make) {
+    $$("#lq-result [data-ask]").forEach(function (b) { b.addEventListener("click", function () { $("#lq-question").value = b.getAttribute("data-ask"); doLq(make); }); });
+  }
   function initLq() {
     [0, 1, 2].forEach(function (i) {
       var sel = $("#lq-n" + i); var o = "";
       for (var n = 0; n <= 4; n++) o += '<option value="' + n + '">' + n + "</option>";
       sel.innerHTML = o;
     });
-    $("#lq-toss").addEventListener("click", function () { doLq(window.Lingqi.toss()); });
+    $("#lq-toss").addEventListener("click", function () { doLq(window.Lingqi.toss); });
     $("#lq-manual").addEventListener("click", function () {
       var c = [0, 1, 2].map(function (i) { return +$("#lq-n" + i).value; });
       var code = window.Lingqi.codeOf(c);
       var faces = []; ["上", "中", "下"].forEach(function (k, j) { for (var i = 0; i < 4; i++) faces.push({ kind: k, up: i < c[j] }); });
-      doLq({ counts: c, faces: faces, code: code });
+      doLq(function () { return { counts: c, faces: faces, code: code }; });
     });
   }
 
@@ -1022,7 +1082,7 @@
     var when = H.wallToDate(+m[1], +m[2], +m[3], +n[1], +n[2]);
     if (when > new Date()) { err.textContent = "出生時間不能晚於現在。"; err.hidden = false; return; }
     var remember = $("#hl-remember").checked, late = $("#hl-latezi").checked;
-    keepBirth(remember ? { d: d, t: t, s: sx.value, z: late } : null);
+    keepBirth({ d: d, t: t, s: sx.value, z: late }, remember);
     var q = H.parts8(when), shifted = q.hour !== +n[1];
     var ch = hl.ch = H.fromDate(when, sx.value === "m", { lateZiNextDay: late });
     lazy("HeluoData", "js/data-heluo.js", function () { if (hl.ch === ch) renderHl(ch, null, shifted ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : ""); });
@@ -1031,21 +1091,21 @@
   function initHl() {
     $("#hl-form").addEventListener("submit", function (e) { e.preventDefault(); doHl(); });
     $("#hl-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
-    fillBirth(readBirth());
+    fillBirth(readBirth(), true);
   }
   // 生辰記憶：河洛理數、紫微斗數、鐵板神數、邵子神數的表單共用同一筆（o = null 表示忘記）
   function readBirth() { try { return JSON.parse(localStorage.getItem(HL_KEY) || "null"); } catch (e) { return null; } }
-  function keepBirth(o) {
-    try {
-      if (o) { var old = readBirth() || {}; if (!o.m && old.m) o.m = old.m; localStorage.setItem(HL_KEY, JSON.stringify(o)); }
-      else localStorage.removeItem(HL_KEY);
-    } catch (e) { /* 無法存取時略過 */ }
-    if (o) fillBirth(o); else $$("#hl-remember, #zw-remember, #tb-remember, #sz-remember").forEach(function (x) { x.checked = false; });
+  // o：這次填的生辰，其他生辰頁直接帶入（只留在記憶體，關掉 App 就忘記）；save 為真才寫進這台裝置。keepBirth(null)：忘記已存的
+  var birthMode = "";
+  function keepBirth(o, save) {
+    if (o) { if (o.m) birthMode = o.m; else if (birthMode || (readBirth() || {}).m) o.m = birthMode || readBirth().m; }
+    try { if (o && save) localStorage.setItem(HL_KEY, JSON.stringify(o)); else localStorage.removeItem(HL_KEY); } catch (e) { /* 無法存取時略過 */ }
+    if (o) fillBirth(o, save); else $$("#hl-remember, #zw-remember, #tb-remember, #sz-remember").forEach(function (x) { x.checked = false; });
   }
-  function fillBirth(o) {
+  function fillBirth(o, saved) {
     if (!o || !o.d) return;
     ["hl", "zw", "tb", "sz"].forEach(function (k) {
-      $("#" + k + "-date").value = o.d; $("#" + k + "-time").value = o.t; $("#" + k + "-latezi").checked = o.z !== false; $("#" + k + "-remember").checked = true;
+      $("#" + k + "-date").value = o.d; $("#" + k + "-time").value = o.t; $("#" + k + "-latezi").checked = o.z !== false; $("#" + k + "-remember").checked = !!saved;
       var r = $('input[name="' + k + '-sex"][value="' + (o.s === "f" ? "f" : "m") + '"]'); if (r) r.checked = true;
     });
     var md = $('input[name="zw-mode"][value="' + (o.m === "common" ? "common" : "book") + '"]'); if (md) md.checked = true;
@@ -1232,7 +1292,7 @@
     var when = H.wallToDate(+m[1], +m[2], +m[3], +n[1], +n[2]);
     if (when > new Date()) { err.textContent = "出生時間不能晚於現在。"; err.hidden = false; return; }
     var late = $("#zw-latezi").checked, mode = $('input[name="zw-mode"]:checked').value, q = H.parts8(when);
-    keepBirth($("#zw-remember").checked ? { d: d, t: t, s: sx.value, z: late, m: mode } : null);
+    keepBirth({ d: d, t: t, s: sx.value, z: late, m: mode }, $("#zw-remember").checked);
     zw.note = q.hour !== +n[1] ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : "";
     zw.ch = window.Ziwei.fromDate(when, sx.value === "m", { lateZiNextDay: late, mode: mode });
     var ch = zw.ch;
@@ -1246,8 +1306,8 @@
   }
 
   // ---------- 問題類別 ----------
-  var cat = { id: "", picked: false };   // picked：使用者自己選的，不再自動改
-  function setCat(id, picked) { cat.id = id ? (window.MeihuaTopics.get(id) || { id: "" }).id : ""; cat.picked = !!(picked && cat.id); drawCat(); }
+  var cat = { id: "", picked: false, used: false };   // picked：使用者自己選的，不再自動改；used：已用在上一題，換問題就重新判斷
+  function setCat(id, picked) { cat.id = id ? (window.MeihuaTopics.get(id) || { id: "" }).id : ""; cat.picked = !!(picked && cat.id); cat.used = false; drawCat(); }
   function drawCat() {
     $$("#cat-chips button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cat") === cat.id)); });
     $("#cat-now").textContent = "類別：" + (cat.id ? cat.id + (cat.picked ? "" : "（自動判斷，可以改）") : $("#question").value.trim() ? "其他（可以改）" : "會依問題自動判斷");
@@ -1255,7 +1315,7 @@
   function initCat() {
     $("#cat-chips").innerHTML = window.MeihuaTopics.LIST.map(function (t) { return '<button type="button" data-cat="' + t.id + '" aria-pressed="false" title="' + t.hint + '">' + t.id + "</button>"; }).join("");
     $("#cat-chips").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (!b) return; var id = b.getAttribute("data-cat"); if (id === cat.id && cat.picked) setCat(window.MeihuaTopics.guess($("#question").value), false); else setCat(id, true); $("#cat-box").open = false; $("#cat-now").focus({ preventScroll: true }); });
-    $("#question").addEventListener("input", function () { if (!cat.picked || !$("#question").value) setCat(window.MeihuaTopics.guess($("#question").value), false); });
+    $("#question").addEventListener("input", function () { var g = window.MeihuaTopics.guess($("#question").value); if (!cat.picked || cat.used || !$("#question").value || g === "健康") setCat(g, false); });
     $("#question").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing && method === "random") { e.target.blur(); doCast(); } });
   }
   // 問題裡有求助的訊號時：不占卦，給求助電話
@@ -1269,7 +1329,7 @@
   // d：{ q 問題, title, badge:[色調,文字], sub, hex:[{lines,dong,label,name}], rows:[[小標,內文]], verse:[詩句], from }
   function shareOfCast(res) {
     var h = res.hexagram, a = res.answer, o = res.overall;
-    return { q: res.record_question || "", title: a.title, badge: a.health ? null : [o.tone, o.symbol + " " + o.level], sub: a.path,
+    return { q: res.record_question || "", title: a.title, badge: a.mute ? null : [o.tone, o.symbol + " " + o.level], sub: a.path,
       hex: [{ label: "現在", lines: h.lines, dong: h.dong, name: h.name.ben }, { label: "過程", lines: h.hu.lines, dong: 0, name: h.name.hu }, { label: "最後", lines: h.bian.lines, dong: 0, name: h.name.bian }],
       rows: [["為什麼", a.why]].concat(a.quote && !a.onlyNow ? [["書中說", "「" + a.quote.replace(/。$/, "") + "」" + a.src.replace(/，書頁.*/, "")]] : [], [["可以怎麼做", a.act]]), from: "依《梅花易數》與《周易》推算" };
   }
@@ -1355,26 +1415,24 @@
 
   // ---------- 起卦流程 ----------
   var last = null, casting = false;
-  function doCast() {
+  // skip：0 都檢查；1 已知道卦答不了仍要問；2 已知道剛問過仍要再問
+  function doCast(skip) {
+    skip = +skip || 0;
     if (casting) return;                                   // 防止連點造成重複紀錄
     casting = true;
     var got = collect();
     if (!got) { casting = false; return; }
     var question = $("#question").value.trim();
     if (window.MeihuaTopics.crisis(question)) { last = null; showHelp($("#result")); casting = false; return; }
-    var prev = question ? findRecentSame(question) : null;   // 一事一占：同題 24 小時內再占時提醒
+    if (pauseFirst($("#result"), question, $("#question"), skip, doCast)) { last = null; openForm($("#cast-card"), true); toTop($("#result")); bindAsk($("#result"), cat.id); casting = false; return; }
     var res = C.cast(got.divination, got.when, prefs.monthMode, readYing());
     res.record_question = question; res.record_category = cat.id;
-    castFx(res, function () { casting = false; finishCast(res, question, prev); });
+    castFx(res, function () { casting = false; finishCast(res, question); });
   }
-  function finishCast(res, question, prev) {
-    last = res;
+  function finishCast(res, question) {
+    last = res; cat.used = true;
     renderResult(res);
     var category = res.answer.topic; res.record_category = category;
-    if (prev) {
-      var hrs = Math.max(1, Math.round((Date.now() - new Date(prev.ts).getTime()) / 3600000));
-      toast("同一件事 " + hrs + " 小時前已占過（" + (prev.summary && prev.summary.ben || "") + "）。傳統講究一事一占，以第一次為準。", "看上次", function () { openRecord(prev); }, 9000);
-    }
     if (prefs.autosave) {
       var rec = makeRecord(res, question, category); if (!cloud.user) res.record_id = rec.id;
       saveRecord(rec).then(function () { if (currentView === "history") renderHistory(); })
@@ -1616,7 +1674,7 @@
     var when = H.wallToDate(+m[1], +m[2], +m[3], +n[1], +n[2]);
     if (when > new Date()) { err.textContent = "出生時間不能晚於現在。"; err.hidden = false; return null; }
     var late = $("#" + k + "-latezi").checked, q = H.parts8(when);
-    keepBirth($("#" + k + "-remember").checked ? { d: m[0], t: n[0], s: sx.value, z: late } : null);
+    keepBirth({ d: m[0], t: n[0], s: sx.value, z: late }, $("#" + k + "-remember").checked);
     return { when: when, male: sx.value === "m", p8: q, ch: H.fromDate(when, sx.value === "m", { lateZiNextDay: late }), note: q.hour !== +n[1] ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + "。" : "" };
   }
   function renderTb(note, stay) {
@@ -1942,7 +2000,7 @@
     $("#pref-monthMode").addEventListener("change", function (e) {
       prefs.monthMode = e.target.value; savePrefs();
       if (method === "time") bindTimeForm();
-      if (last) { last = Object.assign(C.cast(last.divination, last.when, prefs.monthMode, last.yingInputs), { record_question: last.record_question, record_category: last.record_category, record_id: last.record_id }); renderResult(last, { noScroll: true }); }
+      if (last) { last = Object.assign(C.cast(last.divination, last.when, prefs.monthMode, last.yingInputs), { record_question: last.record_question, record_category: last.record_category, record_id: last.record_id, record_plain: last.record_plain }); renderResult(last, { noScroll: true }); }
     });
     $("#pref-autosave").addEventListener("change", function (e) { prefs.autosave = e.target.checked; savePrefs(); });
 

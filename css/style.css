@@ -448,3 +448,10 @@ button.hexcard[aria-pressed="true"] { background: var(--card); color: var(--ink)
   .toast { bottom: calc(var(--nav-h, 60px) + var(--s3)); }
   .foot { padding-bottom: var(--s6); }
 }
+
+/* 改問的按鈕、起卦前的提醒 */
+.asks { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0; }
+.asks button { text-align: start; }
+.askfirst .row { margin-top: var(--s4); }
+#ans-plain { display: block; margin-top: var(--s2); }
+.lq-ill { margin: var(--s3) 0; }

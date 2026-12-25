@@ -60,3 +60,40 @@ test("畫面會用到的檔案都在離線快取清單", () => {
   const root = path.join(__dirname, ".."), sw = fs.readFileSync(path.join(root, "sw.js"), "utf8"), h = fs.readFileSync(path.join(root, "index.html"), "utf8");
   [...h.matchAll(/<script src="([^"]+)"/g)].forEach(m => assert.ok(sw.includes('"' + m[1] + '"'), m[1]));
 });
+
+test("健康：各種說法都認得，不下好壞；像看病其實不是的不誤判", () => {
+  const r = C.cast(C.fromManual(1, 1, 1), WHEN, "solar", {});
+  "這次檢查會有事嗎 報告結果會好嗎 會不會是癌症 爸爸住院會沒事嗎 最近頭痛要緊嗎 需要開刀嗎 阿公撐得過去嗎 切片會是良性的嗎 化療有用嗎 確診了嗎 睡不好怎麼辦 胸口悶是怎麼了 腫瘤 要不要打疫苗 奶奶昏迷會醒嗎 血壓高 會沒事嗎 狗狗生病會好嗎 會死嗎 還能活多久 媽媽開完刀會順利嗎 白內障 外公還能撐多久 心律不整要裝支架嗎 骨質疏鬆 爸爸跌倒要緊嗎".split(" ")
+    .forEach(q => { assert.equal(T.guess(q), "健康", q); const a = T.answer(r, "", q); assert.ok(a.health && a.mute && !a.quote, q); assert.ok(T.mute("其他", q), q); });
+  "公司撐得過去嗎 車子毛病修得好嗎 這段感情好痛苦 考得上醫學系嗎 健檢報告不見了 報告交得出來嗎 今年會好嗎 天氣會好嗎 去醫院面試會上嗎 生產線要不要擴大 他有沒有劈腿 他傷了我的心還要原諒嗎 黃昏適合拍照嗎 要不要換電腦".split(" ").forEach(q => assert.notEqual(T.guess(q), "健康", q));
+});
+test("問法：該不該、會不會、什麼時候、怎麼辦、整體、卦答不了", () => {
+  const K = { do: "要不要離職 這個offer要接嗎 股票該賣嗎 今天適合出門嗎 可以簽約嗎 要跟他復合嗎 這個月適合換工作嗎", will: "官司會贏嗎 婆婆會同意嗎 他喜歡我嗎 我有沒有機會升職 能不能考上 會分手嗎 他還是愛我嗎 我們還是有機會嗎 今年會好嗎",
+    when: "什麼時候會找到工作 我多久會遇到對的人 哪一天適合搬家", how: "跟同事吵架怎麼辦 他還是不理我怎麼辦 該如何面對", gen: "今年運勢如何 去日本玩會順利嗎 如果離職，會順利嗎？",
+    choice: "應該選A公司還是B公司 要離職還是留下 該買哪一間 今天晚餐吃什麼", fact: "他有沒有劈腿 他為什麼不理我 老公是不是外遇 東西是誰偷的", sky: "明天會下雨嗎", num: "樂透什麼號碼會中", "": "換工作" };
+  Object.entries(K).forEach(([k, s]) => s.split(" ").forEach(q => assert.equal(T.kind(q), k, q)));
+  assert.equal(T.kind("手機掉在哪個房間"), ""); assert.equal(T.kind(""), "");
+  assert.deepEqual(T.cannot("應該選A公司還是B公司").ask, ["如果選A公司，會順利嗎？", "如果選B公司，會順利嗎？"]);
+  assert.deepEqual(T.cannot("要離職還是留下？").ask, ["如果離職，會順利嗎？", "如果留下，會順利嗎？"]);
+  Object.keys(K).forEach(k => K[k].split(" ").forEach(q => { const c = T.cannot(q); if (c) c.ask.forEach(x => assert.ok(!T.cannot(x), x)); }));   // 建議的問法本身要答得了
+});
+test("每種問法 × 384 卦：好壞方向與等級一致，該直說的不給吉凶", () => {
+  const QS = ["要不要搬家", "官司會贏嗎", "會分手嗎", "什麼時候會找到工作", "跟同事吵架怎麼辦", "今年運勢如何", "股票該賣嗎", "什麼時候會被裁員", "客戶會下單嗎", ""];
+  each(res => {
+    const li = C.LADDER.indexOf(res.overall.level);
+    QS.forEach(q => {
+      const a = T.answer(res, "", q); assert.ok(a.title && a.why && a.act && !a.mute && !/undefined|NaN|null/.test(Object.values(a).join("")), q);
+      if (li >= 5) assert.ok(!/先別|先緩|先退|不會|不容易|不要|暫緩/.test(a.title), q + a.title);
+      if (li <= 1) assert.ok(!/很順|多半會如|可以做$|照你/.test(a.title), q + a.title);
+    });
+    const w = T.answer(res, "", "什麼時候會找到工作"); assert.match(w.act, /最近的大約是(明年)? \d+ 月/); assert.match(T.answer(res, "", "會分手嗎").note, /你希望的那個結果/);
+    const f = T.answer(res, "", "他有沒有劈腿"); assert.ok(f.mute && !f.quote && !f.path && f.ask.length); res.record_plain = true; assert.ok(!T.answer(res, "", "他有沒有劈腿").mute);
+  });
+});
+test("階段的建議跟著結論走（12 個月 × 384 卦）", () => {
+  for (let mo = 0; mo < 12; mo++) for (let u = 1; u <= 8; u++) for (let l = 1; l <= 8; l++) for (let d = 1; d <= 6; d++) {
+    const r = C.cast(C.fromManual(u, l, d), new Date(Date.UTC(2026, mo, 20, 4)), "solar", {}), li = C.LADDER.indexOf(r.overall.level), t = r.plain.advice.join("") + r.plain.stage;
+    if (li >= 4) assert.ok(!/不要急|還早|先不要|暫緩|等月份|放手|退一步/.test(t), t);
+    if (li <= 2) assert.ok(!/好時機|可以往前|可以動/.test(t), t);
+  }
+});

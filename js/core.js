@@ -500,7 +500,7 @@
     var headline = "整體「" + overall.level + "」——" + B.LEVEL[overall.level] + "。現在" + B.REL[yi.rel.key].head + conj + B.ENDING_SHORT[bi.rel.key] + "。";
     if (overall.applied && overall.shift > 0) headline += "外在情況也在幫你，整體更好。";
     if (overall.applied && overall.shift < 0) headline += "外在情況不太配合，要打點折扣。";
-    if (li >= 4 && (st === "囚" || st === "死")) headline += "不過以現在的月份看，你這一方力量偏弱，宜謹慎、勿躁進。";
+    if (li >= 4 && (st === "囚" || st === "死")) headline += "不過以現在的月份看，你這一方力量偏弱，可以做，但步子放小一點。";
     else if (li <= 2 && (st === "旺" || st === "相")) headline += "不過以現在的月份看，你這一方力量不弱，壞的程度可以緩一些。";
 
     var outer = overall.applied
@@ -509,14 +509,14 @@
     var reasons = [
       { label: "你與事情", tone: yi.rel.tone, text: "你是「" + ti.name + "」（" + P[h.tiId].trait + "），事情是「" + yong.name + "」（" + P[h.yongId].trait + "）。" + B.REL[yi.rel.key].text },
       { label: "發展", tone: bi.rel.tone === "bad" || hb === 2 ? "bad" : (bi.rel.tone === "good" && hb === 0 ? "good" : "warn"), text: process + ending + turn },
-      { label: "時機", tone: (st === "旺" || st === "相") ? "good" : (st === "休" ? "warn" : "bad"), text: B.MONTH[st] + "（以" + month.branch + "月來看）" },
+      { label: "時機", tone: (st === "旺" || st === "相") ? "good" : (st === "休" ? "warn" : "bad"), text: B.MONTH[st] + "（以" + month.branch + "月來看）" + (li >= 4 && (st === "囚" || st === "死") ? "不過整體仍可以，步子放小一點就好。" : "") },
       { label: "外在", tone: overall.applied ? (overall.shift > 0 ? "good" : overall.shift < 0 ? "bad" : "warn") : "warn", text: outer }
     ];
 
     // 建議：等級 + 階段 + 發展 + 外在
-    var advice = [B.ADVICE_LEVEL[overall.level], B.ADVICE_STAGE[h.dong - 1]];
+    var advice = [B.ADVICE_LEVEL[overall.level], B.ADVICE_STAGE[h.dong - 1][li >= 4 ? 0 : li === 3 ? 1 : 2]];
     if (turn) advice.push(a.process.indexOf("先吉後凶") >= 0 ? "前半段順利時不要放鬆，把收尾做穩。" : "前面不順時先撐住，後面會慢慢好轉。");
-    if (st === "死" || st === "囚") advice.push("目前時機偏弱，重要的事可以等月份轉換、或先做準備。");
+    if (st === "死" || st === "囚") advice.push(li >= 4 ? "這個月你的力量偏弱，可以做，但步子放小一點。" : "目前時機偏弱，重要的事可以等月份轉換、或先做準備。");
     if (!overall.applied) advice.push("若想判斷更準，可以在起卦時補填當下的方位、天氣、遇到的人事物。");
 
     return {
