@@ -19,7 +19,8 @@
   var SHOW_ITEMS = [
     ["plain", "白話解讀（一看就懂的說明與建議）"], ["text", "本卦卦辭、大象、動爻爻辭與小象"], ["tuan", "彖傳（解釋卦辭）"], ["tiyong", "體用生剋表"], ["month", "月令旺衰（旺相休囚死）"],
     ["ying", "十應與外應"], ["verdict", "象意、應期與評分明細"], ["extra", "互卦、變卦的卦辭"],
-    ["xiang", "體卦、用卦的類象"], ["steps", "起卦計算過程"], ["sources", "原書依據頁碼"]
+    ["xiang", "體卦、用卦的類象"], ["steps", "起卦計算過程"], ["sources", "原書依據頁碼"],
+    ["poem", "首頁顯示今日一詩"]
   ];
   var DEFAULT_PREFS = {
     monthMode: "solar", dongMode: "sum", autosave: true,
@@ -27,7 +28,7 @@
     lastMethod: "number",        // 記住上次使用的起卦方式；預設「數字占」
     mv: 2,                       // 起卦方式排序版本（版本 2：數字占、字占、時間占）
     open: { plain: true },       // 依據區塊的展開狀態（預設只展開「白話解讀」；文言原文需要時再展開）
-    show: { plain: true, steps: true, text: true, tuan: true, extra: false, tiyong: true, month: true, verdict: true, ying: true, xiang: false, sources: false }
+    show: { plain: true, steps: true, text: true, tuan: true, extra: false, tiyong: true, month: true, verdict: true, ying: true, xiang: false, sources: false, poem: true }
   };
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -1194,14 +1195,66 @@
     }
   }
 
+  // ---------- 每日一詩 ----------
+  var poem = { y: 0, m: 0, d: 0, pick: null };          // pick：隨機或從詩目點選的一首（不屬於某一天）
+  function withShi(cb) { lazy("ShiData", "js/data-shi.js", function () { lazy("Shi", "js/shi.js", cb); }); }
+  function todayYmd() { var t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; }
+  function poemStrip() {
+    var b = $("#poem-strip");
+    if (prefs.show.poem === false) { b.hidden = true; return; }
+    withShi(function () {
+      if (prefs.show.poem === false || !window.Shi) return;
+      var t = todayYmd(), p = window.Shi.forDate(t.y, t.m, t.d);
+      b.innerHTML = '<span class="ps-tag">今日一詩</span><span class="ps-line">' + esc(p.lines[0]) + '</span><span class="ps-title">〈' + esc(p.title) + "〉</span>";
+      b.hidden = false;
+    });
+  }
+  function poemMove(n) {
+    var t = new Date(poem.y, poem.m - 1, poem.d + n);
+    if (t.getFullYear() < 1901 || t.getFullYear() > 2099) return;
+    poem = { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate(), pick: null }; renderPoem();
+  }
+  function renderPoem() {
+    if (!poem.y) Object.assign(poem, todayYmd());
+    withShi(function () {
+      var box = $("#poem-body");
+      if (!window.Shi) { box.innerHTML = '<p class="error">詩集載入失敗，請檢查網路後重新開啟。</p>'; return; }
+      var p = poem.pick || window.Shi.forDate(poem.y, poem.m, poem.d), t = todayYmd(), isToday = poem.y === t.y && poem.m === t.m && poem.d === t.d;
+      var wk = "日一二三四五六"[new Date(poem.y, poem.m - 1, poem.d).getDay()];
+      var when = poem.pick ? "選讀" : (isToday ? "今天・" : "") + poem.y + " 年 " + poem.m + " 月 " + poem.d + " 日（" + wk + "）" + (p.occasion ? "・" + p.occasion : "");
+      box.innerHTML = '<p class="muted poem-when">' + esc(when) + '</p><article class="poem"><h3>' + esc(p.title) + '</h3><p class="poem-by">〔宋〕邵雍</p><p class="poem-text">' +
+        p.lines.map(function (l) { return "<span>" + esc(l) + "</span>"; }).join("") + "</p></article>" +
+        '<h4>白話</h4><p>' + esc(p.bai) + '</p><p class="muted">出處：《伊川擊壤集》卷' + cnNum(p.juan) + "（書頁 " + p.page + "）。原文以維基文庫本為主，逐字對校學林出版社《康節說易全書》本；白話為本程式撰寫。</p>" +
+        '<button type="button" id="poem-copy">複製這首詩</button>';
+      $("#poem-copy").addEventListener("click", function () { copyText("〈" + p.title + "〉〔宋〕邵雍\n" + p.lines.join("\n") + "\n\n白話：" + p.bai + "\n（《伊川擊壤集》卷" + cnNum(p.juan) + "）"); });
+      if ($("#poem-list").open) poemItems();
+    });
+  }
+  function copyText(t) {
+    function old() {
+      var x = document.createElement("textarea"); x.value = t; x.setAttribute("readonly", ""); x.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(x);
+      x.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* 忽略 */ } x.remove(); toast(ok ? "已複製" : "無法複製，請長按文字自行選取");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast("已複製"); }, old); else old();
+  }
+  function cnNum(n) { var s = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"]; return n <= 10 ? (n === 10 ? "十" : s[n]) : n < 20 ? "十" + s[n - 10] : n % 10 ? s[Math.floor(n / 10)] + "十" + s[n % 10] : s[n / 10] + "十"; }
+  function poemItems() {
+    withShi(function () {
+      if (!window.Shi) return;
+      var q = $("#poem-q").value.trim(), r = window.Shi.all().filter(function (p) { return !q || (p.title + p.text + p.bai).indexOf(q) >= 0; });
+      $("#poem-count").textContent = q ? "找到 " + r.length + " 首" : "共 " + r.length + " 首";
+      $("#poem-items").innerHTML = r.map(function (p) { return '<li><button type="button" data-poem="' + p.id + '"><b>' + esc(p.title) + "</b><span>" + esc(p.lines[0]) + "</span></button></li>"; }).join("");
+    });
+  }
+
   // ---------- 事件綁定 ----------
   // ---------- 分頁（一次只顯示一頁；用網址 # 記錄，瀏覽器的返回鍵可用）----------
   var refreshVersion = null;   // 由 initPwa 設定：重新讀取「目前版本」
-  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "prefs", "account"];
+  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "poem", "more", "prefs", "account"];
   var currentView = "home";
-  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
+  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", more: "更多・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
   function routeFromHash() {
-    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|prefs|account)$/.exec(location.hash);
+    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|poem|more|prefs|account)$/.exec(location.hash);
     if (m) return m[1];
     if (location.hash === "" || location.hash === "#/") return "home";
     return null;   // 未知 hash（跳到內容連結 #main、Supabase 登入回傳等）：不改變目前頁面
@@ -1217,6 +1270,8 @@
     if (name === "history") renderHistory();
     if (name === "xiang") renderXiang();
     if (name === "account") renderAccount();
+    if (name === "poem") renderPoem();
+    if (name === "home") poemStrip();
     if (name === "prefs" && refreshVersion) refreshVersion();
     if (!initial) {
       // behavior:"instant" 會中斷進行中的平滑捲動（例如剛起卦完正在捲向結果時切頁）
@@ -1269,6 +1324,22 @@
     $("#btn-cast").addEventListener("click", doCast);
     $("#method-form").addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "radio") doCast(); });
 
+    // 每日一詩
+    $("#poem-prev").addEventListener("click", function () { poemMove(-1); });
+    $("#poem-next").addEventListener("click", function () { poemMove(1); });
+    $("#poem-today").addEventListener("click", function () { Object.assign(poem, todayYmd(), { pick: null }); renderPoem(); });
+    $("#poem-rand").addEventListener("click", function () {
+      withShi(function () { if (!window.Shi) return; var a = window.Shi.all(), o = poem.pick; do { poem.pick = a[Math.floor(Math.random() * a.length)]; } while (o && o.id === poem.pick.id); renderPoem(); });
+    });
+    $("#poem-list").addEventListener("toggle", function (e) { if (e.target.open) poemItems(); });
+    $("#poem-q").addEventListener("input", poemItems);
+    $("#poem-items").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-poem]"); if (!b) return;
+      poem.pick = window.Shi.byId(b.getAttribute("data-poem")); renderPoem();
+      $("#view-poem h2").scrollIntoView({ block: "start" });
+    });
+    $("#btn-more").addEventListener("click", function () { navigate("more"); });
+
     // 設定頁
     $("#prefs-checks").innerHTML = SHOW_ITEMS.map(function (it) {
       return '<label><input type="checkbox" data-show="' + it[0] + '"' + (prefs.show[it[0]] ? " checked" : "") + "> " + it[1] + "</label>";
@@ -1280,7 +1351,7 @@
     $$("[data-go]").forEach(function (b) { b.addEventListener("click", function () { navigate(b.getAttribute("data-go")); }); });
     $("#prefs-checks").addEventListener("change", function (e) {
       var k = e.target.getAttribute("data-show"); if (!k) return;
-      prefs.show[k] = e.target.checked; savePrefs(); if (last) renderResult(last, { noScroll: true }); if (zw.ch) { zwDraw(); zwGe(); }
+      prefs.show[k] = e.target.checked; savePrefs(); if (k === "poem") { poemStrip(); return; } if (last) renderResult(last, { noScroll: true }); if (zw.ch) { zwDraw(); zwGe(); }
     });
     $("#pref-monthMode").addEventListener("change", function (e) {
       prefs.monthMode = e.target.value; savePrefs();

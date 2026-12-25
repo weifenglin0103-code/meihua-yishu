@@ -22,3 +22,4 @@
 
 ## 古文經典
 《周易》經傳原文、邵雍《梅花易數》原文為公有領域；本專案引用時的出處見 `js/data-zhouyi.js` 與 `js/data-meihua.js` 檔頭。
+邵雍《伊川擊壤集》原文為公有領域；文字與標點取自維基文庫「伊川擊壤集」（https://zh.wikisource.org/wiki/伊川擊壤集 ，內容以 CC BY-SA 4.0 釋出），經本專案對校修改，見 `js/data-shi.js`。

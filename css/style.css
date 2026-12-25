@@ -289,3 +289,20 @@ ul.advice li { margin: 4px 0; }
 #zw-detail li, #zw-yearbox li { margin-bottom: 6px; }
 .zw-src { margin: 0 0 6px; padding-left: .8em; border-left: 2px solid var(--line-strong); }
 #zw-detail ul, #zw-yearbox ul { padding-left: 1.3em; }
+
+/* ---------- 更多、每日一詩 ---------- */
+.morelist, .poem-items { list-style: none; margin: 0; padding: 0; }
+.morelist button, .poem-items button { width: 100%; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; min-height: var(--tap); background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+.morelist li + li, .poem-items li + li { margin-top: 8px; }
+.morelist span, .poem-items span { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+.poem-strip { width: 100%; text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 14px 0 0; padding: 10px 14px; min-height: var(--tap); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); font-weight: 400; }
+.poem-strip[hidden] { display: none; }
+.ps-tag { font-size: var(--fs-cap); color: var(--accent); font-weight: 700; }
+.ps-title { color: var(--muted); font-size: var(--fs-sm); }
+.poem-nav { gap: 8px; }
+.poem-when { margin-top: 14px; }
+.poem { text-align: center; padding: 18px 10px; margin: 0 0 14px; background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); }
+.poem h3 { margin: 0; font-size: var(--fs-h2); }
+.poem-by { margin: 4px 0 12px; color: var(--muted); font-size: var(--fs-sm); }
+.poem-text { margin: 0; font-size: 1.125rem; line-height: 2; }
+.poem-text span { display: block; }
