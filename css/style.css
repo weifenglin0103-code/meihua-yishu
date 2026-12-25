@@ -157,6 +157,7 @@ details.sect[open] > summary::after { content: "－"; }
 .reasons li { display: flex; gap: var(--s2); align-items: baseline; padding: var(--s2) 10px; background: var(--soft); border-radius: 8px; border-left: 4px solid var(--line-strong); font-size: var(--fs-sm); }
 .reasons li.good { border-left-color: var(--good); } .reasons li.warn { border-left-color: var(--warn); } .reasons li.bad { border-left-color: var(--bad); }
 .reasons .rl { flex: none; font-weight: 700; min-width: 3em; }
+.zw-ge li { color: var(--ink); } .zw-ge li > div { min-width: 0; flex: 1; } .zw-ge p { margin: 4px 0 0; }
 .badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 700; border: 2px solid currentColor; white-space: nowrap; }
 .badge.lg { font-size: 1.05rem; padding: 3px 14px; }
 .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }

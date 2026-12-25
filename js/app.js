@@ -1007,6 +1007,36 @@
       (r.sha.length ? "文中說「加羊、陀、火、鈴、空、劫」，是指同宮或三方四正有這些煞星；這一宮會到" + r.sha.map(zwStarName).join("、") + "。" : "這一宮和它的三方四正沒有羊、陀、火、鈴、空、劫這六顆煞星。") +
       (r.missing.length ? "書中這一宮沒有列" + r.missing.map(zwStarName).join("、") + "。" : "") + "</p>" + zwSrc(r.items, g ? g.p : 0);
   }
+  // 格局：合格的在前，其次打折或條件不足，最後是書中評價不好的
+  function zwGe() {
+    var G = window.ZiweiGe, ch = zw.ch, box = $("#zw-ge"); if (!box) return;
+    var pv = $("#zw-gesect .spreview"), plain = prefs.show.plain !== false, nm = function (a) { return a.map(zwStarName).join("、"); };
+    if (!G) { box.innerHTML = '<p class="muted">格局資料暫時無法載入，請連上網路後再試一次。</p>'; pv.textContent = ""; return; }
+    var r = G.find(ch), sky = function (t) { return ch.mode === "common" ? t.replace(/天空/g, "地空") : t; };
+    var grp = [["合格", []], ["有出現，但有折扣", []], ["書中提醒要留意", []]];
+    r.list.forEach(function (x) { grp[x.kind === "慎" ? 2 : x.state === "合格" ? 0 : 1][1].push(x); });
+    var row = function (x) {
+      var n = [];
+      if (x.bad.length) n.push((x.name === "文武兼備" ? "同宮有" + nm(x.bad) + "，書中希望命宮沒有殺、破" : "同宮有" + nm(x.bad) + (x.shaRule === 2 ? "，書中說加煞就不算這個格" : "，書中說加煞就只是平常")) + "。");
+      if (x.lack) n.push("書中要求再有吉星或化吉相助，這一盤沒有會到。");
+      else if (x.good.length) n.push(x.goodText + nm(x.good) + "。");
+      if (x.far.length) n.push("三方四正會到" + nm(x.far) + "，成色要打點折扣。");
+      if (x.wantStem) n.push("書中看重" + x.wantStem.split("").join("、") + "年生的人，你是" + ch.lunar.stem + "年生" + (x.stemOk ? "，相合。" : "，力量較普通。"));
+      return '<li class="' + (x.kind === "慎" ? "bad" : x.state === "合格" ? "good" : "warn") + '"><div><b>' + esc(x.name) + '</b> <span class="muted">' + ({ 貴: "貴格", 富: "富格", 平: "好壞參半", 慎: "要留意" })[x.kind] + (x.state && x.state !== "合格" ? "・" + x.state : "") + "・" + esc(x.palace === "命宮" ? "命宮" : zwName(ch.palaces[x.idx])) + "・書頁 " + x.page + "</span>" +
+        (plain ? "<p>" + esc(sky(x.plain)) + (n.length ? '<br><span class="muted">' + esc(n.join("")) + "</span>" : "") + "</p>" : n.length ? '<p class="muted">' + esc(n.join("")) + "</p>" : "") +
+        '<details class="hl-src"' + (plain ? "" : " open") + '><summary>書中原文</summary><p class="zw-src">' + esc(x.quote) + "</p></details></div></li>";
+    };
+    var cnt = grp.map(function (g) { return g[1].length; });
+    pv.textContent = r.list.length ? ["合格 ", "有折扣 ", "要留意 "].map(function (t, i) { return cnt[i] ? t + cnt[i] : ""; }).filter(Boolean).join("・") : "沒有特別的格局";
+    box.innerHTML = (r.list.length ? "" : "<p>這一盤沒有遇到書中寫明條件的格局。這很常見，不代表不好，看命宮的主星和三方四正就可以。</p>") +
+      grp.map(function (g) { return g[1].length ? "<h4>" + g[0] + "</h4><ul class=\"reasons zw-ge\">" + g[1].map(row).join("") + "</ul>" : ""; }).join("") +
+      "<h4>命宮在" + window.Ziwei.BR[ch.ming] + "，書中的兩首口訣</h4>" + r.jue.map(function (j) {
+        return "<p><b>" + j.title + "</b>　" + (j.stars.length ? "訣中提到的星，在你命宮的有" + nm(j.stars) + "。" : "訣中提到的星都不在你的命宮" + (j.far.length ? "，只有" + nm(j.far) + "在三方四正" : "") + "，參考就好。") + "</p>";
+      }).join("") + '<details class="hl-src"' + (plain ? "" : " open") + "><summary>兩首口訣的原文</summary>" + r.jue.map(function (j) { return '<p class="zw-src"><span class="muted">' + j.title + "（書頁 " + j.page + "）　</span>" + esc(j.text) + "</p>"; }).join("") + '<p class="muted">' + ZW_NOTE + "</p></details>" +
+      '<details class="hl-src"><summary>怎麼判斷、哪些沒有收</summary><ul><li>「夾」指左右兩個鄰宮各有一顆；「拱、照、會」指在財帛、官祿、遷移三宮；書中說「身命」的，身宮也算。</li><li>書中說「加殺不是」的格，同宮有羊、陀、火、鈴、空、劫或化忌才算打折；只在三方四正會到的，另外註明。這是本程式的取法，書中沒有逐條說清楚。</li>' +
+      G.SKIP.map(function (k) { return "<li><b>" + k[0] + "</b>：" + esc(k[1]) + "</li>"; }).join("") + "</ul></details>" +
+      '<p class="muted">古書的「貴」「富」說的是古代的官位與家業，今天可以看成專長、名聲、收入的傾向。格局只是一種分類，不是保證。</p>';
+  }
   function zwLimits(ln) {
     var L = window.ZiweiLun, ch = zw.ch, Z = window.Ziwei, list = [];
     if (!L) return "";
@@ -1045,6 +1075,7 @@
       '<div id="zw-grid" class="zw-grid" role="group" aria-label="十二宮命盤，點選宮位看說明"></div>' +
       '<p class="muted">點一個宮位看說明；同色淡底的是它的三方四正。星名旁的小字是強弱，圓框是四化（祿、權、科、忌），宮名下的數字是大限的虛歲。</p>' +
       '<div id="zw-detail" aria-live="polite"></div></section>' +
+      '<div id="zw-gesect">' + lqSect("格局", "", '<div id="zw-ge"></div>', true) + "</div>" +
       lqSect("看某一年", "大限、小限、流年", '<label class="field">年份（農曆年） <select id="zw-year">' + opts + '</select></label><div id="zw-yearbox" aria-live="polite"></div><p class="muted">一年從農曆正月初一起算，和河洛理數用立春不同。換年份時，上面命盤的「大限、小限、流年」標記會跟著移動。</p>', true) +
       lqSect("怎麼算出來的", "安命、定局、起紫微",
         "<ul><li>生月" + (ch.leapShift ? "是閏" + l.month + "月，作" + ch.monthUsed + "月算" : "為" + ch.monthUsed + "月") + "，生時為" + window.Ziwei.BR[l.hour] + "時：命宮在" + window.Ziwei.BR[ch.ming] + "，身宮在" + window.Ziwei.BR[ch.shen] + "。</li>" +
@@ -1052,8 +1083,8 @@
         "<li>" + l.stem + "年四化：" + ch.sihua.map(function (s, i) { return s + "化" + window.Ziwei.HUA[i]; }).join("、") + "。</li></ul>" +
         '<p class="muted">兩種排法差在四處：大限從命宮的下一宮起（照書）或從命宮起（通行）；火星、鈴星只看生年（照書）或再加生時（通行）；壬年化科為天府（照書）或左輔（通行）；閏月一律算下個月（照書）或以十五日為界（通行）。和其他軟體比對時，請選「通行排法」。</p>' +
         '<p class="muted">庚年的化科、化忌各派不同，本程式照書中口訣：天同化科、太陰化忌。' + esc(window.ZiweiData.bright) + "書中廟旺圖沒有列的星，就不標強弱。</p>") +
-      '<p class="muted">「書中論斷」的原文出自《紫微斗數全書》（書頁 88–148），星曜介紹與白話是本程式寫的。同一顆星的好壞要和三方四正、四化合看，不宜只憑一句下結論。紫微斗數是傳統命理，僅供認識與娛樂，請勿據以決定健康、婚姻、財務等事。</p>';
-    zwDraw();
+      '<p class="muted">「書中論斷」與「格局」的原文出自《紫微斗數全書》（書頁 88–148、30–63），星曜介紹與白話是本程式寫的。同一顆星的好壞要和三方四正、四化合看，不宜只憑一句下結論。紫微斗數是傳統命理，僅供認識與娛樂，請勿據以決定健康、婚姻、財務等事。</p>';
+    zwDraw(); zwGe();
     $("#zw-year").addEventListener("change", function (e) { zw.year = +e.target.value; zwDraw(); });
     $("#zw-grid").addEventListener("click", function (e) {
       var b = e.target.closest("[data-zw]"); if (!b) return;
@@ -1076,7 +1107,9 @@
     zw.note = q.hour !== +n[1] ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : "";
     zw.ch = window.Ziwei.fromDate(when, sx.value === "m", { lateZiNextDay: late, mode: mode });
     var ch = zw.ch;
-    lazy("ZiweiLun", "js/data-ziwei-lun.js", function () { if (zw.ch === ch) renderZw(); });
+    lazy("ZiweiLun", "js/data-ziwei-lun.js", function () {
+      lazy("ZiweiGe", "js/ziwei-ge.js", function () { if (zw.ch === ch) renderZw(); });
+    });
   }
   function initZw() {
     $("#btn-ziwei").addEventListener("click", function () { navigate("ziwei"); });
@@ -1247,7 +1280,7 @@
     $$("[data-go]").forEach(function (b) { b.addEventListener("click", function () { navigate(b.getAttribute("data-go")); }); });
     $("#prefs-checks").addEventListener("change", function (e) {
       var k = e.target.getAttribute("data-show"); if (!k) return;
-      prefs.show[k] = e.target.checked; savePrefs(); if (last) renderResult(last, { noScroll: true }); if (zw.ch) zwDraw();
+      prefs.show[k] = e.target.checked; savePrefs(); if (last) renderResult(last, { noScroll: true }); if (zw.ch) { zwDraw(); zwGe(); }
     });
     $("#pref-monthMode").addEventListener("change", function (e) {
       prefs.monthMode = e.target.value; savePrefs();

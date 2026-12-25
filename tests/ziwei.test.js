@@ -163,3 +163,62 @@ test("每盤每宮都有論斷，男女歌訣不混用，入限論斷不缺", ()
     });
   }
 });
+
+// ---------- 格局 ----------
+const G = require("../js/ziwei-ge.js");
+const sweep = (mode, f) => { for (let gz = 0; gz < 60; gz++) for (let m = 1; m <= 12; m++) for (let h = 0; h < 12; h++) for (let d = 1 + (gz + m + h) % 5; d <= 30; d += 5) f(Z.build({ stem: Z.STEMS[gz % 10], branch: BR[gz % 12], month: m, day: d, hour: h, male: (d + h) % 2 === 0, mode })); };
+const has = (c, n) => G.find(c).list.find((x) => x.name === n);
+
+test("格局：資料完整、名稱不重複、口訣皆二十八字", () => {
+  assert.ok(G.RULES.length > 80);
+  assert.strictEqual(new Set(G.RULES.map((r) => r[0])).size, G.RULES.length);
+  G.RULES.forEach((r) => {
+    assert.ok("貴富平慎".includes(r[1]) && r[2] >= 30 && r[2] <= 63 && r[3] && r[4], r[0]);
+    assert.ok(!/[贞杀禄贵门阴阳宫辅马机财权罗铃劳乡]/.test(r[3] + r[4]), r[0] + "有簡體字");
+  });
+  [G.HE, G.PO].forEach((o) => BR.split("").forEach((b) => {
+    const t = o[b][1].replace(/〔.〕|[，。]/g, "");
+    assert.strictEqual(t.length, b === "午" && o === G.PO ? 29 : 28, b + "宮口訣字數");   // 午宮破格訣底本多一字
+  }));
+});
+
+test("格局：每一格都排得出來，且條件與獨立寫法一致", () => {
+  const seen = new Set(), p = (c, i) => c.palaces[((i % 12) + 12) % 12], st = (q) => q.main.concat(q.aux).map((x) => x.name);
+  const chk = {
+    紫府同宮: (c) => st(p(c, c.ming)).includes("紫微") && st(p(c, c.ming)).includes("天府"),
+    機月同梁: (c) => { const a = [0, 4, 6, 8].flatMap((k) => st(p(c, c.ming + k))); return ["天機", "太陰", "天同", "天梁"].every((s) => a.includes(s)); },
+    府相朝垣: (c) => { const a = st(p(c, c.ming + 4)), b = st(p(c, c.ming + 8)); return a.includes("天府") && b.includes("天相") || a.includes("天相") && b.includes("天府"); },
+    昌曲夾命: (c) => { const a = st(p(c, c.ming - 1)), b = st(p(c, c.ming + 1)); return a.includes("文昌") && b.includes("文曲") || a.includes("文曲") && b.includes("文昌"); },
+    七殺朝斗: (c) => [c.ming, c.shen].some((i) => "寅申子午".includes(BR[i]) && st(p(c, i)).includes("七殺")),
+    明祿暗祿: (c) => p(c, c.ming).main.concat(p(c, c.ming).aux).some((x) => x.hua === "祿") && st(p(c, 13 - c.ming)).includes("祿存"),
+    科權祿拱: (c) => { const f = (k) => p(c, c.ming + k).main.concat(p(c, c.ming + k).aux).map((x) => x.hua).filter((x) => x && x !== "忌").length; return f(0) === 1 && f(4) === 1 && f(8) === 1; },
+    月朗天門: (c) => BR[c.ming] === "亥" && st(p(c, 11)).includes("太陰")
+  };
+  ["book", "common"].forEach((mode) => sweep(mode, (c) => {
+    const l = G.find(c).list; l.forEach((x) => seen.add(x.name));
+    for (const k of Object.keys(chk)) assert.strictEqual(l.some((x) => x.name === k), chk[k](c), k + JSON.stringify(c.input));
+  }));
+  assert.deepStrictEqual(G.RULES.map((r) => r[0]).filter((n) => !seen.has(n)), []);
+});
+
+test("格局：畫面上說「排不出來」的五格確實排不出來", () => {
+  const jia = (c, i, a, b) => { const x = (c.pos[a] - i + 12) % 12, y = (c.pos[b] - i + 12) % 12; return x + y === 12 && (x === 1 || x === 11); };
+  ["book", "common"].forEach((mode) => sweep(mode, (c) => {
+    [c.ming, c.shen].forEach((i) => {
+      if (c.pos["天相"] === i) { assert.ok(!jia(c, i, "武曲", "天梁")); assert.ok(!jia(c, i, "擎羊", "廉貞")); }
+      if (c.pos["紫微"] === i) assert.ok(!jia(c, i, "太陽", "太陰"));
+      if (c.pos["祿存"] === i || c.pos[c.sihua[0]] === i) assert.ok(!jia(c, i, "天梁", "天相"));
+    });
+    assert.notStrictEqual(c.palaces[c.shen].name, "田宅");
+  }));
+});
+
+test("格局：加煞打折、條件不足、生年相合的標示", () => {
+  let two = 0, need = 0, stem = 0;
+  sweep("book", (c) => G.find(c).list.forEach((x) => {
+    if (x.kind !== "慎" && x.bad.length) { two++; assert.ok(["打折", "書中說不算"].includes(x.state)); x.bad.forEach((n) => assert.ok(n === "化忌" ? c.pos[c.sihua[3]] === x.idx : c.pos[n] === x.idx)); }
+    if (x.lack) { need++; assert.notStrictEqual(x.state, "合格"); assert.strictEqual(x.good.length, 0); }
+    if (x.stemOk) { stem++; assert.ok(x.wantStem.includes(c.input.stem)); }
+  }));
+  assert.ok(two && need && stem);
+});
