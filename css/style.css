@@ -329,3 +329,11 @@ ul.advice li { margin: 4px 0; }
 .hj-y b { display: block; font-size: var(--fs-sm); color: var(--accent); }
 .hj-yu { margin: 16px 0; padding: 4px 14px 14px; background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); }
 @media (max-width: 420px) { .hj-cells { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- 鐵板神數、邵子神數 ---------- */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: var(--soft); color: var(--ink); min-height: var(--tap); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.tb-one { margin: 14px 0; padding: 12px 14px; background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); }
+.tb-text { font-size: 1.1875rem; line-height: 1.9; margin: 6px 0; }

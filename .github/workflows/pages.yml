@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node --test tests/core.test.js tests/lingqi.test.js tests/heluo.test.js tests/ziwei.test.js tests/shi.test.js tests/huangji.test.js
+      - run: node --test tests/core.test.js tests/lingqi.test.js tests/heluo.test.js tests/ziwei.test.js tests/shi.test.js tests/huangji.test.js tests/tieban.test.js
 
   deploy:
     needs: test

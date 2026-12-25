@@ -931,18 +931,18 @@
     $("#hl-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
     fillBirth(readBirth());
   }
-  // 生辰記憶：河洛理數、紫微斗數兩張表單共用同一筆（o = null 表示忘記）
+  // 生辰記憶：河洛理數、紫微斗數、鐵板神數的表單共用同一筆（o = null 表示忘記）
   function readBirth() { try { return JSON.parse(localStorage.getItem(HL_KEY) || "null"); } catch (e) { return null; } }
   function keepBirth(o) {
     try {
       if (o) { var old = readBirth() || {}; if (!o.m && old.m) o.m = old.m; localStorage.setItem(HL_KEY, JSON.stringify(o)); }
       else localStorage.removeItem(HL_KEY);
     } catch (e) { /* 無法存取時略過 */ }
-    if (o) fillBirth(o); else $$("#hl-remember, #zw-remember").forEach(function (x) { x.checked = false; });
+    if (o) fillBirth(o); else $$("#hl-remember, #zw-remember, #tb-remember").forEach(function (x) { x.checked = false; });
   }
   function fillBirth(o) {
     if (!o || !o.d) return;
-    ["hl", "zw"].forEach(function (k) {
+    ["hl", "zw", "tb"].forEach(function (k) {
       $("#" + k + "-date").value = o.d; $("#" + k + "-time").value = o.t; $("#" + k + "-latezi").checked = o.z !== false; $("#" + k + "-remember").checked = true;
       var r = $('input[name="' + k + '-sex"][value="' + (o.s === "f" ? "f" : "m") + '"]'); if (r) r.checked = true;
     });
@@ -1303,14 +1303,132 @@
   }
   function hjGo(y) { if (!window.Huangji || !window.Huangji.locate(y)) return false; hj.year = y; renderHj(); return true; }
 
+  // ---------- 鐵板神數 ----------
+  var tb = { list: null, idx: null, res: null, ch: null, age: 0 };
+  function withTb(cb) {
+    lazy("Tieban", "js/tieban.js", function () { lazy("TiebanData", "js/data-tieban.js", function () {
+      if (!window.Tieban || !window.TiebanData) { $("#tb-result").innerHTML = '<p class="error">條文載入失敗，請檢查網路後再試一次。</p>'; return; }
+      if (!tb.list) tb.list = window.TiebanData.V.split("\n").map(function (s, i) {
+        var m = /^(.*?)(!?)(?:\|(\d+)(?:,(\d+))?)?$/.exec(s);
+        return { n: 1001 + i, t: m[1], x: !!m[2], a: m[3] ? (m[4] ? [+m[3], +m[4]] : [+m[3]]) : [] };
+      });
+      cb();
+    }); });
+  }
+  function tbGet(n) { return window.Tieban.valid(n) ? tb.list[n - 1001] : null; }
+  function tbHide() { return $("#tb-hide").checked; }
+  function tbAge(v) { return v.a.length ? v.a.join("、") + " 歲" : ""; }
+  function tbItem(v, lab) {
+    var T = window.Tieban;
+    return '<li><button type="button" class="hj-y" data-tb="' + v.n + '"><b>' + (lab ? lab + "　" : "") + v.n + "・" + T.toCode(v.n) + (v.a.length ? "・" + tbAge(v) : "") + "</b><span>" + (v.x && tbHide() ? "（談壽命的條文，已隱藏）" : esc(v.t)) + "</span></button></li>";
+  }
+  function tbList(items, id, max) {
+    var a = items.slice(0, max || 30);
+    return '<ul class="hj-list">' + a.map(function (v) { return tbItem(v); }).join("") + "</ul>" + (items.length > a.length ? '<button type="button" data-tbmore="' + id + '" data-tbn="' + a.length + '">再顯示 ' + Math.min(60, items.length - a.length) + " 條（共 " + items.length + " 條）</button>" : "");
+  }
+  function tbShow(n) {
+    var T = window.Tieban, v = tbGet(n), hid = v.x && tbHide();
+    tb.res = { n: n };
+    $("#tb-result").innerHTML = '<div class="tb-one"><p class="muted">' + T.ji(n) + "集　第 " + n + " 條　密碼 " + T.toCode(n) + "　書頁 " + T.page(n) + "</p>" +
+      '<p class="tb-text">' + (hid ? "這一條談壽命或死亡，依設定不顯示。" : esc(v.t)) + "</p>" + (v.a.length ? "<p>旁標歲數：" + tbAge(v) + "（書中用來對照流年）</p>" : "") + "</div>" +
+      '<div class="row hj-step"><button type="button" data-tbs="-1"' + (n <= T.MIN ? " disabled" : "") + '>上一條</button><button type="button" data-tbs="1"' + (n >= T.MAX ? " disabled" : "") + '>下一條</button>' + (hid ? "" : '<button type="button" data-tbcopy="' + n + '">複製</button>') + "</div>" +
+      "<h4>考刻：加 10、20、30</h4><p class=\"muted\">書中說，查到的條文若與事實不合，就往後加十、二十、三十再對。</p>" +
+      '<ul class="hj-list">' + T.steps(n).slice(1).map(function (k) { return tbItem(tbGet(k), "加 " + (k - n)); }).join("") + "</ul>";
+  }
+  function tbSearch(q) {
+    var T = window.Tieban, er = $("#tb-qerr"), s = q.replace(/[\s，。、]/g, ""); er.hidden = true;
+    if (!s) return;
+    var n = /^\d+$/.test(s) ? +s : T.fromCode(s);
+    if (n !== null) { if (T.valid(n)) tbShow(n); else { er.textContent = "編號請輸入 1001 到 13000。"; er.hidden = false; } return; }
+    var all = tb.list.filter(function (v) { return v.t.replace(/[，。、；！？]/g, "").indexOf(s) >= 0; }), r = all.filter(function (v) { return !(v.x && tbHide()); }), hid = all.length - r.length;
+    tb.res = { items: r, q: q };
+    $("#tb-result").innerHTML = "<h4>「" + esc(q.trim()) + "」共 " + r.length + " 條</h4>" + (r.length ? tbList(r, "q") : hid ? "" : "<p>沒有找到。條文是繁體字，可以改用較短的詞，例如「功名」「行舟」。</p>") + (hid ? '<p class="muted">另有 ' + hid + " 條談壽命或死亡，依設定未顯示。</p>" : "");
+  }
+  function openTb() {
+    withTb(function () {
+      if (!$("#tb-cat").options.length) {
+        var cs = []; window.TiebanData.K.forEach(function (k) { if (cs.indexOf(k[0]) < 0) cs.push(k[0]); });
+        $("#tb-cat").innerHTML = cs.map(function (c) { return "<option>" + c + "</option>"; }).join("");
+        tbTopics();
+      }
+      if (!tb.res) { var d = 1001 + Math.floor(Date.now() / 86400000) * 7919 % 12000; while (tbGet(d).x) d = d < 13000 ? d + 1 : 1001; tbShow(d); }
+    });
+  }
+  function tbTopics() {
+    var c = $("#tb-cat").value;
+    $("#tb-topics").innerHTML = '<p class="muted">題目與編號依書中「坤集」的密碼表。條文列在哪個題目下，以書為準；少數條文與題目看不出關聯，可能是底本代碼有誤。</p>' + window.TiebanData.K.map(function (k, i) { return [k, i]; }).filter(function (x) { return x[0][0] === c; }).map(function (x) {
+      var k = x[0]; return '<details class="hl-src" data-tbk="' + x[1] + '"><summary>' + esc(k[2]) + "（" + esc(k[1]) + "，" + k[3].length + " 條）</summary><div></div></details>";
+    }).join("");
+    $$("#tb-topics details").forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) { var i = +d.getAttribute("data-tbk"), r = tbKitems(i), h = window.TiebanData.K[i][3].length - r.length; d.lastElementChild.innerHTML = tbList(r, "k" + i, 40); if (h) d.insertAdjacentHTML("beforeend", '<p class="muted tb-hid">另有 ' + h + " 條談壽命或死亡，依設定未顯示。</p>"); } }, { once: true }); });
+  }
+  function tbKitems(i) { return window.TiebanData.K[i][3].map(tbGet).filter(function (v) { return !(v.x && tbHide()); }); }
+  function tbAgeItems(a) { return tb.list.filter(function (v) { return v.a.indexOf(a) >= 0 && !(v.x && tbHide()); }); }
+  function tbItems(id) { return id === "q" ? tb.res.items : id === "a" ? tbAgeItems(tb.age) : tbKitems(+id.slice(1)); }
+  function doTb() {
+    var b = birthForm("tb"); if (!b) return;
+    withTb(function () { tb.ch = b.ch; tb.note = b.note; tb.age = Math.max(1, lunarYearNow() - window.MeihuaCore.lunarInfo(b.when).year + 1); renderTb(b.note); });
+  }
+  // 讀生辰表單（河洛理數的排法）；填寫有誤時顯示訊息並傳回 null
+  function birthForm(k) {
+    var H = window.Heluo, err = $("#" + k + "-err"), m = /^(\d{4})-(\d\d)-(\d\d)$/.exec($("#" + k + "-date").value), n = /^(\d\d):(\d\d)/.exec($("#" + k + "-time").value), sx = $('input[name="' + k + '-sex"]:checked');
+    err.hidden = true;
+    if (!m || !n || !sx) { err.textContent = "請填出生日期、時間，並選擇性別。"; err.hidden = false; return null; }
+    var when = H.wallToDate(+m[1], +m[2], +m[3], +n[1], +n[2]);
+    if (when > new Date()) { err.textContent = "出生時間不能晚於現在。"; err.hidden = false; return null; }
+    var late = $("#" + k + "-latezi").checked, q = H.parts8(when);
+    keepBirth($("#" + k + "-remember").checked ? { d: m[0], t: n[0], s: sx.value, z: late } : null);
+    return { when: when, male: sx.value === "m", p8: q, ch: H.fromDate(when, sx.value === "m", { lateZiNextDay: late }), note: q.hour !== +n[1] ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + "。" : "" };
+  }
+  function renderTb(note, stay) {
+    var T = window.Tieban, H = window.Heluo, ch = tb.ch, p = ch.pillars;
+    function one(lab, x) {
+      var g = T.guaNum(x.un, x.ln);
+      return "<h4>" + lab + "：" + esc(x.full) + " → " + g.num + "</h4>" + '<p class="muted">上卦 ' + g.lines.slice(3).map(function (l) { return l.gz + l.n; }).join("、") + "，合 " + g.upper + "；下卦 " + g.lines.slice(0, 3).map(function (l) { return l.gz + l.n; }).join("、") + "，合 " + g.lower + "。</p>" +
+        '<ul class="hj-list">' + T.steps(g.num).map(function (k, i) { return tbItem(tbGet(k), i ? "加 " + i * 10 : "初刻"); }).join("") + "</ul>";
+    }
+    function tri(x) { var a = x.lines, f = function (s) { return { "111": "乾", "110": "兌", "101": "離", "100": "震", "011": "巽", "010": "坎", "001": "艮", "000": "坤" }[s.join("")]; }; return { full: x.full, ln: f(a.slice(0, 3)), un: f(a.slice(3)) }; }
+    var opts = ""; for (var a = 1; a <= 99; a++) opts += '<option value="' + a + '"' + (a === tb.age ? " selected" : "") + ">" + a + " 歲</option>";
+    $("#tb-birth").innerHTML = '<h3 id="tb-title" tabindex="-1">八字：' + ["year", "month", "day", "hour"].map(function (k) { return p[k]; }).join("　") + "</h3>" + (note ? '<p class="muted">' + note + "</p>" : "") +
+      lqSect("由卦得數", "先天卦、後天卦各得一數", "<p>天干地支的數相加得天數 " + ch.tian + "、地數 " + ch.di + "，減去 25、30 後取卦（與河洛理數同法），再把卦的六爻配上干支取數。</p>" + one("先天卦", tri(ch.xiantian)) + one("後天卦", tri(ch.houtian)), true) +
+      lqSect("流年條文", "依虛歲找旁標歲數相同的條文", '<label class="field">虛歲<select id="tb-age">' + opts + '</select></label><div id="tb-ages">' + tbAges() + "</div>", true) +
+      lqSect("這樣算到哪裡為止", "書中有寫的與沒寫的", "<ul><li>書中寫明的：八字取數成卦、卦爻配數（書中以豫卦得 4542 為例）、密碼換編號、加十分考刻、坤集的題目索引。</li><li>書中沒寫明的：怎麼從本命卦一步步推到父母、妻子、流年等各題的初刻條文。歷來說是師徒口傳，所以這裡不替你選，只列出候選條文。</li><li>六十四卦依此法只得出二十五個不同的數，同數的人很多，不能當成個人專屬的斷語。</li></ul>", false);
+    $("#tb-age").addEventListener("change", function (e) { tb.age = +e.target.value; $("#tb-ages").innerHTML = tbAges(); });
+    if (stay) return;
+    $("#tb-title").focus({ preventScroll: true }); $("#tb-birth").scrollIntoView({ block: "start" });
+  }
+  function tbAges() { var r = tbAgeItems(tb.age); return '<p class="muted">旁標 ' + tb.age + " 歲的條文共 " + r.length + " 條，書中沒有說怎麼從中選出一條，只能逐條對照。</p>" + (r.length ? tbList(r, "a", 12) : ""); }
+  function initTabs(ids, cb) {
+    ids.forEach(function (id, i) {
+      var t = $("#" + id);
+      t.addEventListener("click", function () { ids.forEach(function (j) { var o = $("#" + j), on = j === id; o.setAttribute("aria-selected", on); o.tabIndex = on ? 0 : -1; $("#" + o.getAttribute("aria-controls")).hidden = !on; }); if (cb) cb(id); });
+      t.addEventListener("keydown", function (e) { var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { e.preventDefault(); var n = $("#" + ids[(i + d + ids.length) % ids.length]); n.click(); n.focus(); } });
+    });
+  }
+  function initTb() {
+    initTabs(["tb-t-q", "tb-t-b", "tb-t-k"]);
+    $("#tb-form").addEventListener("submit", function (e) { e.preventDefault(); withTb(function () { tbSearch($("#tb-q").value); }); });
+    $("#tb-rand").addEventListener("click", function () { withTb(function () { var n; do { n = 1001 + Math.floor(Math.random() * 12000); } while (tbGet(n).x && tbHide()); tbShow(n); }); });
+    $("#tb-bform").addEventListener("submit", function (e) { e.preventDefault(); doTb(); });
+    $("#tb-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
+    $("#tb-cat").addEventListener("change", tbTopics);
+    $("#tb-hide").addEventListener("change", function () { withTb(function () { if (tb.res && tb.res.n) tbShow(tb.res.n); else if (tb.res) tbSearch(tb.res.q); tbTopics(); if (tb.ch) renderTb(tb.note, true); }); });
+    $("#view-tieban").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-tb],[data-tbs],[data-tbmore],[data-tbcopy]"); if (!b) return;
+      if (b.hasAttribute("data-tb")) { $("#tb-t-q").click(); tbShow(+b.getAttribute("data-tb")); $("#tb-result").scrollIntoView({ block: "start" }); }
+      else if (b.hasAttribute("data-tbs")) { var s = b.getAttribute("data-tbs"); tbShow(tb.res.n + +s); $('#tb-result [data-tbs="' + s + '"]').focus(); }
+      else if (b.hasAttribute("data-tbcopy")) { var v = tbGet(+b.getAttribute("data-tbcopy")); copyText("《鐵板神數》第 " + v.n + " 條：" + v.t); }
+      else { var id = b.getAttribute("data-tbmore"), box = b.parentNode; box.innerHTML = (id === "q" ? box.querySelector("h4").outerHTML : id === "a" ? box.querySelector("p").outerHTML : "") + tbList(tbItems(id), id, +b.getAttribute("data-tbn") + 60); }
+    });
+  }
+
   // ---------- 事件綁定 ----------
   // ---------- 分頁（一次只顯示一頁；用網址 # 記錄，瀏覽器的返回鍵可用）----------
   var refreshVersion = null;   // 由 initPwa 設定：重新讀取「目前版本」
-  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "poem", "huangji", "more", "prefs", "account"];
+  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "poem", "huangji", "tieban", "more", "prefs", "account"];
   var currentView = "home";
-  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", huangji: "皇極經世・梅花易數排盤", more: "更多・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
+  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", huangji: "皇極經世・梅花易數排盤", tieban: "鐵板神數・梅花易數排盤", more: "更多・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
   function routeFromHash() {
-    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|poem|huangji|more|prefs|account)$/.exec(location.hash);
+    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|poem|huangji|tieban|more|prefs|account)$/.exec(location.hash);
     if (m) return m[1];
     if (location.hash === "" || location.hash === "#/") return "home";
     return null;   // 未知 hash（跳到內容連結 #main、Supabase 登入回傳等）：不改變目前頁面
@@ -1328,6 +1446,7 @@
     if (name === "account") renderAccount();
     if (name === "poem") renderPoem();
     if (name === "huangji") openHj();
+    if (name === "tieban") openTb();
     if (name === "home") poemStrip();
     if (name === "prefs" && refreshVersion) refreshVersion();
     if (!initial) {
@@ -1381,6 +1500,7 @@
     $("#btn-cast").addEventListener("click", doCast);
     $("#method-form").addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "radio") doCast(); });
 
+    initTb();
     // 皇極經世
     $("#hj-form").addEventListener("submit", function (e) {
       e.preventDefault();

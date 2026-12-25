@@ -177,6 +177,7 @@
       <ul class="morelist">
         <li><button type="button" data-go="poem"><b>每日一詩</b><span>邵雍《伊川擊壤集》，每天一首，附白話</span></button></li>
         <li><button type="button" data-go="huangji"><b>皇極經世</b><span>一元十二萬九千六百年，看某一年在哪裡、書中記了什麼</span></button></li>
+        <li><button type="button" data-go="tieban"><b>鐵板神數</b><span>一萬兩千條文：由生辰起數，或用編號、密碼、題目查</span></button></li>
         <li><button type="button" data-go="lingqi"><b>靈棋占</b><span>《靈棋經》十二棋，擲一次看一卦</span></button></li>
         <li><button type="button" data-go="heluo"><b>河洛理數</b><span>生辰化成先天、後天卦，看大限流年</span></button></li>
         <li><button type="button" data-go="ziwei"><b>紫微斗數</b><span>排命盤、論十二宮、查格局</span></button></li>
@@ -222,6 +223,53 @@
         <p class="error" id="hj-err" role="alert" hidden></p>
       </form>
       <div id="hj-result" aria-live="polite"></div>
+    </section>
+
+    <!-- 分頁：鐵板神數 -->
+    <section class="card view" id="view-tieban" hidden>
+      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <h2>鐵板神數</h2>
+      <p class="muted">古書把一生的事編成一萬兩千條短句，編號 1001 到 13000。先由八字得卦、由卦得數，再依數查條文；也可以直接輸入編號、密碼或關鍵字，或依題目瀏覽。</p>
+      <div class="seg" role="tablist" aria-label="鐵板神數的查法">
+        <button type="button" role="tab" id="tb-t-q" aria-controls="tb-p-q" aria-selected="true">查條文</button>
+        <button type="button" role="tab" id="tb-t-b" aria-controls="tb-p-b" aria-selected="false" tabindex="-1">依生辰</button>
+        <button type="button" role="tab" id="tb-t-k" aria-controls="tb-p-k" aria-selected="false" tabindex="-1">依題目</button>
+      </div>
+      <div role="tabpanel" id="tb-p-q" aria-labelledby="tb-t-q">
+        <form id="tb-form">
+          <label class="field">編號、密碼或關鍵字<input type="search" id="tb-q" placeholder="例：4542、庚壬庚丙、春風" autocomplete="off" enterkeyhint="search"></label>
+          <div class="row"><button type="submit" class="primary">查詢</button><button type="button" id="tb-rand">隨機一條</button></div>
+          <p class="error" id="tb-qerr" role="alert" hidden></p>
+        </form>
+        <div id="tb-result" aria-live="polite"></div>
+      </div>
+      <div role="tabpanel" id="tb-p-b" aria-labelledby="tb-t-b" hidden>
+        <form id="tb-bform">
+        <div class="row">
+          <label class="field">出生日期（西曆）<input type="date" id="tb-date" min="1900-01-01" max="2099-12-31" required></label>
+          <label class="field">出生時間<input type="time" id="tb-time" required></label>
+        </div>
+        <fieldset class="hl-sex"><legend>性別（排卦時男女上下不同）</legend>
+          <label><input type="radio" name="tb-sex" value="m" required> 男</label>
+          <label><input type="radio" name="tb-sex" value="f"> 女</label>
+        </fieldset>
+        <details class="lq-manual">
+          <summary>其他選項</summary>
+          <p><label><input type="checkbox" id="tb-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
+          <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
+        </details>
+        <p><label><input type="checkbox" id="tb-remember"> 記住生辰（與河洛理數、紫微斗數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <button type="submit" class="primary">起數</button>
+        <p class="error" id="tb-err" role="alert" hidden></p>
+        </form>
+        <div id="tb-birth"></div>
+      </div>
+      <div role="tabpanel" id="tb-p-k" aria-labelledby="tb-t-k" hidden>
+        <label class="field">題目<select id="tb-cat"></select></label>
+        <div id="tb-topics"></div>
+      </div>
+      <p><label><input type="checkbox" id="tb-hide" checked> 不顯示談壽命、死亡的條文</label></p>
+      <p class="muted">條文是古代命書的話，用語帶有當時的階級與性別觀念，也常斷言禍福。它不能預知你或家人的健康、壽命與財運，請當成古籍文字來讀。</p>
     </section>
 
     <div class="view" id="view-home">
@@ -303,7 +351,7 @@
     </details>
     <p>發現錯字或內容有誤？<a href="https://github.com/weifenglin0103-code/meihua-yishu/issues/new" target="_blank" rel="noopener">回報錯誤（GitHub）</a></p>
     <p>斷語為依原書體用、旺衰規則所做的簡化推算，僅供娛樂與自我反思，不構成任何決策建議。</p>
-    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）；靈棋占：《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）；河洛理數：《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）；紫微斗數：《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）；皇極經世：《康節說易全書·皇極經世書》（邵雍撰，四庫全書本）；每日一詩：《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）。</p>
+    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）；靈棋占：《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）；河洛理數：《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）；紫微斗數：《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）；鐵板神數：《康節說易全書·鐵板神數》（舊題邵雍撰，陳明點校，學林出版社）；皇極經世：《康節說易全書·皇極經世書》（邵雍撰，四庫全書本）；每日一詩：《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）。</p>
     <p>白話說明為本程式撰寫的意譯（含 AI 協助），已對照周振甫《周易譯注》校訂；《周易》各家解釋分歧，歧異處附「另有一說」。僅幫助理解大意，並非學術注解；原文請以上方文言為準。</p>
   </footer>
 
