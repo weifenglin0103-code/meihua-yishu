@@ -33,7 +33,7 @@
         <h1>🌸 梅花易數排盤</h1>
         <button type="button" id="theme-toggle" class="themebtn" aria-label="切換為深色模式">🌙 深色</button>
       </div>
-      <p class="sub">無故不占、不動不占 · 以《梅花易數》體用生剋、旺衰論斷，配《周易》卦辭爻辭</p>
+      <p class="sub">心裡有事，問一卦。依古書推算，用白話回答。</p>
     </div>
   </header>
 
@@ -57,13 +57,28 @@
     </div>
   </dialog>
 
+  <!-- 分享：先畫成圖片再送出 -->
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <h2 id="share-title">分享／存成圖片</h2>
+    <img id="share-img" alt="">
+    <label class="chk" id="share-qrow"><input type="checkbox" id="share-q"> 圖片上也寫出我問的問題</label>
+    <p class="muted">也可以長按圖片儲存。圖片在這台手機上產生，不會上傳。</p>
+    <p class="error" id="share-msg" role="status"></p>
+    <div class="dlg-actions">
+      <button type="button" id="share-go" class="primary">分享給朋友</button>
+      <button type="button" id="share-save">存成圖片</button>
+      <button type="button" id="share-copy">複製文字</button>
+      <button type="button" id="share-close">關閉</button>
+    </div>
+  </dialog>
+
   <main class="wrap" id="main" tabindex="-1">
     <!-- 分頁：設定 -->
     <section class="card view" id="view-lingqi" hidden>
       <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>靈棋經占</h2>
       <p class="muted">古法「十二棋」：十二顆棋，四顆寫「上」、四顆寫「中」、四顆寫「下」，擲出後只看字面朝上的，數各有幾顆，共 125 卦，直接看卦辭，不用推算體用。與梅花易數是不同的占法。</p>
-      <label class="field">占問事由（選填）
+      <label class="field">想問的事（選填）
         <input id="lq-question" type="text" maxlength="100" placeholder="例如：這次投資可以嗎？" autocomplete="off">
       </label>
       <button type="button" class="primary" id="lq-toss">🎲 擲十二棋</button>
@@ -98,7 +113,7 @@
           <p><label class="chk"><input type="checkbox" id="hl-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
-        <p><label class="chk"><input type="checkbox" id="hl-remember"> 記住生辰（與紫微斗數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="hl-remember"> 記住生辰（與其他生辰頁共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
         <button type="submit" class="primary" id="hl-go">排河洛命卦</button>
         <p class="error" id="hl-err" role="alert" hidden></p>
       </form>
@@ -127,7 +142,7 @@
           <label><input type="radio" name="zw-mode" value="book" checked> 照《紫微斗數全書》</label>
           <label><input type="radio" name="zw-mode" value="common"> 通行排法（多數軟體）</label>
         </fieldset>
-        <p><label class="chk"><input type="checkbox" id="zw-remember"> 記住生辰（與河洛理數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="zw-remember"> 記住生辰（與其他生辰頁共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
         <button type="submit" class="primary" id="zw-go">排紫微命盤</button>
         <p class="error" id="zw-err" role="alert" hidden></p>
       </form>
@@ -169,23 +184,27 @@
     <!-- 分頁：更多（其他功能的入口）-->
     <section class="card view" id="view-more" hidden>
       <h2>術數</h2>
+      <p class="muted">不知道選哪個？<b>有一件事想問</b>，用梅花易數；<b>想認識自己</b>，用紫微斗數。</p>
       <h3>問一件事</h3>
       <ul class="morelist">
-        <li><button type="button" data-go="home"><b>梅花易數</b><span>用數字、字或時間起卦，看體用生剋</span></button></li>
-        <li><button type="button" data-go="lingqi"><b>靈棋占</b><span>《靈棋經》十二棋，擲一次看一卦</span></button></li>
+        <li><button type="button" data-go="home"><b>梅花易數<i class="rec">先用這個</i></b><span>寫下問題、按一下，得到「可以／先緩」和建議</span></button></li>
+        <li><button type="button" data-go="lingqi"><b>靈棋占</b><span>像抽籤：擲一次棋，看一段籤詩和白話</span></button></li>
       </ul>
-      <h3>看一生（用生辰）</h3>
+      <h3>認識自己（要填出生日期和時間）</h3>
       <ul class="morelist">
-        <li><button type="button" data-go="ziwei"><b>紫微斗數</b><span>排命盤、論十二宮、查格局</span></button></li>
-        <li><button type="button" data-go="heluo"><b>河洛理數</b><span>生辰化成先天、後天卦，看大限流年</span></button></li>
-        <li><button type="button" data-go="tieban"><b>鐵板神數</b><span>一萬兩千條文：由生辰起數，或用編號、關鍵字、題目查</span></button></li>
-        <li><button type="button" data-go="shaozi"><b>邵子神數</b><span>六千首短詩：由生日、時辰、大運直接查表</span></button></li>
+        <li><button type="button" data-go="ziwei"><b>紫微斗數<i class="rec">先用這個</i></b><span>個性、工作、感情、各階段的重心，先給三句重點</span></button></li>
+        <li><button type="button" data-go="heluo"><b>河洛理數</b><span>用易經的卦，看今年適合往前還是守著</span></button></li>
       </ul>
-      <h3>閱讀與查詢</h3>
+      <h3>翻古書（不會給一個結論，適合喜歡查資料的人）</h3>
+      <ul class="morelist">
+        <li><button type="button" data-go="tieban"><b>鐵板神數</b><span>一萬兩千條短句，用號碼、關鍵字或題目翻查</span></button></li>
+        <li><button type="button" data-go="shaozi"><b>邵子神數</b><span>六千首短詩，用生日或題目翻查</span></button></li>
+      </ul>
+      <h3>讀一讀</h3>
       <ul class="morelist">
         <li><button type="button" data-go="poem"><b>每日一詩</b><span>邵雍《伊川擊壤集》，每天一首，附白話</span></button></li>
-        <li><button type="button" data-go="huangji"><b>皇極經世</b><span>看某一年在一元十二萬九千六百年的哪裡、書中記了什麼</span></button></li>
-        <li><button type="button" data-go="xiang"><b>類象查詢</b><span>查一件事物屬於哪一卦</span></button></li>
+        <li><button type="button" data-go="huangji"><b>皇極經世</b><span>古人的大歷史年表：查某一年，看書中記了什麼事</span></button></li>
+        <li><button type="button" data-go="xiang"><b>類象查詢</b><span>看到魚、老人、紅色…各代表哪一卦</span></button></li>
       </ul>
     </section>
 
@@ -324,26 +343,23 @@
     </section>
 
     <div class="view" id="view-home">
-      <button type="button" class="poem-strip" id="poem-strip" data-go="poem" hidden></button>
+      <div class="askback" id="ask-back" hidden></div>
       <section class="card" aria-labelledby="cast-title">
-        <h2 id="cast-title">起卦</h2>
-        <label class="field">占問事由（選填）
-          <input id="question" type="text" maxlength="100" placeholder="例如：明日面試是否順利？" autocomplete="off">
-        </label>
+        <h2 id="cast-title">你想問什麼？</h2>
+        <label class="sr-only" for="question">想問的事</label>
+        <input id="question" type="text" maxlength="100" placeholder="例如：這個月適合換工作嗎？" autocomplete="off" enterkeyhint="go">
+        <p class="muted catlab" id="cat-lab">是哪一類的事？（會自動選，也可以自己按）</p>
+        <div class="chips" id="cat-chips" role="group" aria-labelledby="cat-lab"></div>
+        <p id="cast-hint" class="casthint"></p>
 
-        <div class="tabs" role="tablist" aria-label="起卦方式" id="method-tabs"></div>
-        <button type="button" class="linkbtn" id="more-toggle" aria-expanded="false" aria-controls="method-tabs"></button>
-        <div id="method-form" role="tabpanel"></div>
+        <details id="method-box">
+          <summary id="method-now">換一種起卦方式</summary>
+          <div class="tabs" role="tablist" aria-label="起卦方式" id="method-tabs"></div>
+          <div id="method-form" role="tabpanel"></div>
+        </details>
 
         <details id="ying-box">
-          <summary>進階（選填）：類別、十應</summary>
-          <label class="field">類別（只用於歷史紀錄分類）
-            <select id="category">
-              <option value="">不分類</option>
-              <option>事業</option><option>財運</option><option>感情</option><option>健康</option>
-              <option>出行</option><option>學業</option><option>其他</option>
-            </select>
-          </label>
+          <summary>補充當下看到的（選填，給想算細一點的人）</summary>
           <h3>十應：起卦當下的實際情況</h3>
           <div class="grid2" id="ying-fields"></div>
           <p class="muted">依《梅花易數》十應（p.176-181）：以體卦為主，看外在事物屬何卦，再論生剋比和。日應會自動由日期算出，不必填。填寫後會依〈十應目論〉調整綜合吉凶一級。</p>
@@ -358,6 +374,7 @@
 
       <!-- 結果：結論卡 + 可折疊的依據 -->
       <div id="result"></div>
+      <button type="button" class="poem-strip" id="poem-strip" data-go="poem" hidden></button>
     </div>
 
     <!-- 分頁：類象查詢 -->
@@ -374,12 +391,20 @@
 
     <!-- 分頁：歷史 -->
     <section class="card view" id="view-history" hidden>
-      <h2>歷史紀錄</h2>
-      <div class="row">
-        <button type="button" id="hist-export">匯出 JSON</button>
-        <button type="button" id="hist-clear" class="danger">清空本機紀錄</button>
-        <button type="button" id="hist-upload" hidden>上傳本機紀錄到雲端</button>
-      </div>
+      <h2>紀錄</h2>
+      <p class="muted" id="hist-stats"></p>
+      <details class="lq-manual" id="hist-tools">
+        <summary>備份、還原與刪除</summary>
+        <p class="muted" id="hist-bk"></p>
+        <div class="row">
+          <button type="button" id="hist-export">備份</button>
+          <button type="button" id="hist-import">還原</button>
+          <button type="button" id="hist-text">存成文字檔</button>
+          <button type="button" id="hist-upload" hidden>上傳本機紀錄到雲端</button>
+        </div>
+        <input type="file" id="hist-file" accept=".json,application/json" hidden>
+        <button type="button" id="hist-clear" class="linkbtn danger">刪掉全部紀錄</button>
+      </details>
       <p class="muted" id="hist-source"></p>
       <ul class="history" id="history-list"></ul>
     </section>
@@ -403,7 +428,7 @@
       <summary>資料來源與說明</summary>
         <dl class="terms">
           <dt>經文</dt><dd>傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文</dd>
-          <dt>規則</dt><dd>邵雍《梅花易數》（陳明點校）</dd>
+          <dt>規則</dt><dd>邵雍《梅花易數》（陳明點校）；依問題類別的回答取自卷二〈十八占〉（書頁 83–91），〈疾病占〉以卦論生死，本程式不採用</dd>
           <dt>靈棋占</dt><dd>《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）</dd>
           <dt>河洛理數</dt><dd>《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）</dd>
           <dt>紫微斗數</dt><dd>《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）</dd>
@@ -431,6 +456,8 @@
   <script src="js/data-guaying.js"></script>
   <script src="js/data-baihua.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/topics.js"></script>
+  <script src="js/backup.js"></script>
   <script src="js/lingqi.js"></script>
   <script src="js/heluo.js"></script>
   <script src="js/ziwei.js"></script>

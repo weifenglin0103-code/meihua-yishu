@@ -18,6 +18,7 @@ alter table public.divination_logs enable row level security;
 
 drop policy if exists "own select" on public.divination_logs;
 drop policy if exists "own insert" on public.divination_logs;
+drop policy if exists "own update" on public.divination_logs;
 drop policy if exists "own delete" on public.divination_logs;
 
 create policy "own select" on public.divination_logs
@@ -25,6 +26,10 @@ create policy "own select" on public.divination_logs
 
 create policy "own insert" on public.divination_logs
   for insert to authenticated with check (user_id = auth.uid());
+
+-- 更新自己的紀錄（「後來怎麼了」與類別）
+create policy "own update" on public.divination_logs
+  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 create policy "own delete" on public.divination_logs
   for delete to authenticated using (user_id = auth.uid());
