@@ -827,13 +827,13 @@
 
   // ---------- 河洛理數 ----------
   var HL_KEY = "meihua.heluo.v1";        // 生辰只在勾選「記住」時存於本機，不寫入歷史紀錄、不上傳；河洛理數與紫微斗數共用
-  var hl = { ch: null, waiting: [], loading: false };
-  function ensureHl(cb) {                // 斷語資料較大，用到才載入；載入失敗仍可排盤（只少了書中斷語）
-    if (window.HeluoData) { cb(); return; }
-    hl.waiting.push(cb);
-    if (hl.loading) return;
-    hl.loading = true;
-    loadScript("js/data-heluo.js", function () { hl.loading = false; var w = hl.waiting; hl.waiting = []; w.forEach(function (f) { f(); }); });
+  var hl = { ch: null };
+  var lazyQ = {};                        // 較大的書中資料用到才載入；載入失敗仍可排盤（只少了書中斷語）
+  function lazy(name, src, cb) {
+    if (window[name]) { cb(); return; }
+    if (lazyQ[name]) { lazyQ[name].push(cb); return; }
+    lazyQ[name] = [cb];
+    loadScript(src, function () { var w = lazyQ[name]; lazyQ[name] = null; w.forEach(function (f) { f(); }); });
   }
   function hlHexCard(label, hex, pos) {
     return '<div class="hexcard"><div class="lab">' + label + "</div>" + guaHtml(hex.lines, pos).replace("動</i>", "◀</i>").replace("動爻第", "所值第") +
@@ -921,7 +921,7 @@
     keepBirth(remember ? { d: d, t: t, s: sx.value, z: late } : null);
     var q = H.parts8(when), shifted = q.hour !== +n[1];
     var ch = hl.ch = H.fromDate(when, sx.value === "m", { lateZiNextDay: late });
-    ensureHl(function () { if (hl.ch === ch) renderHl(ch, null, shifted ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : ""); });
+    lazy("HeluoData", "js/data-heluo.js", function () { if (hl.ch === ch) renderHl(ch, null, shifted ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : ""); });
   }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function initHl() {
@@ -978,15 +978,54 @@
     return "<h3>" + zwName(p) + "（" + p.stem + p.branch + "）" + (p.isShen ? "・身宮在此" : "") + "</h3><p>" + esc(D.palace[p.name]) + "</p>" +
       (p.main.length ? "<ul>" + p.main.map(line).join("") + "</ul>" : "<p>這一宮沒有主星，通常借對宮（" + zwName(opp) + "）的主星來看：" + esc(names(opp.main)) + "。</p>") +
       (p.aux.length ? "<ul>" + p.aux.map(line).join("") + "</ul>" : "") +
-      "<h4>三方四正（要一起看的三個宮）</h4><ul>" + tri + "</ul>" +
+      zwLun(p) + "<h4>三方四正（要一起看的三個宮）</h4><ul>" + tri + "</ul>" +
       '<p class="muted">大限 ' + p.daxian.from + "–" + p.daxian.to + " 歲・長生十二神：" + p.changsheng + "・博士十二神：" + p.boshi + (p.minor.length ? "・雜曜：" + p.minor.join("、") : "") + (p.voids.length ? "・" + p.voids.join("、") : "") + "</p>";
+  }
+  // 書中論斷：白話在前，原文可展開（關掉白話時原文直接展開）
+  var ZW_NOTE = "〔〕是本程式認為底本該字應作某字的說明。書是明代的命書，談女性、婚姻、子女多寡、父母壽命與疾病的話，反映的是當時的觀念，不必當真；身體不適請看醫生。";
+  function zwItems(items) {
+    return "<ul>" + items.map(function (x) {
+      return "<li><b>" + esc(zwStarName(x.name)) + "</b>　" + esc([].concat(x.plain).join("")) + (x.quote && x.quote.length ? '<br><span class="muted">' + (x.quoteLab || "同宮的句子") + "：" + x.quote.map(function (q) { return "「" + esc(q.replace(/。$/, "")) + "」"; }).join("") + "</span>" : "") + "</li>";
+    }).join("") + "</ul>";
+  }
+  function zwSrc(items, page) {
+    var last = "", body = items.filter(function (x) { return x.src.length; }).map(function (x) {
+      return "<p><b>" + esc(zwStarName(x.name)) + "</b>" + (page ? "" : '<span class="muted">（書頁 ' + x.page + " 起）</span>") + "</p>" + x.src.map(function (t) {
+        var lab = Array.isArray(t) ? t[0] : "", tx = Array.isArray(t) ? t[1] : t, h = lab && lab !== last ? '<span class="muted">' + esc(lab) + "　</span>" : ""; last = lab;
+        return '<p class="zw-src">' + h + esc(tx) + "</p>";
+      }).join("") + (x.note ? '<p class="muted">' + esc(x.note) + "</p>" : "");
+    }).join("");
+    return '<details class="hl-src"' + (prefs.show.plain === false ? " open" : "") + "><summary>書中原文" + (page ? "（書頁 " + page + " 起）" : "") + "</summary>" + body + '<p class="muted">' + ZW_NOTE + "</p></details>";
+  }
+  function zwLun(p) {
+    var L = window.ZiweiLun, ch = zw.ch;
+    if (!L) return '<p class="muted">書中論斷暫時無法載入，請連上網路後再試一次。</p>';
+    var r = window.Ziwei.judge(ch, p.idx, L), g = L.gong[p.name];
+    return "<h4>書中論斷</h4>" + (r.borrow ? '<p class="muted">這一宮沒有主星，以下借對宮的主星來看，力量較輕。</p>' : "") +
+      (prefs.show.plain !== false ? zwItems(r.items) : "") +
+      '<p class="muted">' + (p.name === "命宮" ? "文中「某某生人」指出生年的天干，你是" + ch.lunar.stem + "年生。" : "") +
+      (r.sha.length ? "文中說「加羊、陀、火、鈴、空、劫」，是指同宮或三方四正有這些煞星；這一宮會到" + r.sha.map(zwStarName).join("、") + "。" : "這一宮和它的三方四正沒有羊、陀、火、鈴、空、劫這六顆煞星。") +
+      (r.missing.length ? "書中這一宮沒有列" + r.missing.map(zwStarName).join("、") + "。" : "") + "</p>" + zwSrc(r.items, g ? g.p : 0);
+  }
+  function zwLimits(ln) {
+    var L = window.ZiweiLun, ch = zw.ch, Z = window.Ziwei, list = [];
+    if (!L) return "";
+    if (ln.daxian) list.push([ln.daxian.child ? "童限" : "大限", ln.daxian.palace.idx]);
+    if (list.length && list[0][1] === ln.xiaoxian) list[0][0] += "、小限"; else list.push(["小限", ln.xiaoxian]);
+    var dj = ch.palaces[ln.doujun], g = L.gong[dj.name], djT = g ? g.t[g.s["斗君"]] : [L.ming["斗君"].文[0], L.ming["斗君"].白話.白];
+    return list.map(function (a) {
+      var r = Z.limitOf(ch, a[1], L), p = ch.palaces[a[1]];
+      return "<h4>" + a[0] + "走到" + zwName(p) + "，書中怎麼說</h4>" + (r.borrow ? '<p class="muted">這一宮沒有主星，借對宮的主星來看。</p>' : "") +
+        (r.items.length ? (prefs.show.plain !== false ? zwItems(r.items) : "") + zwSrc(r.items, 0) : "<p>這一宮的星，書中沒有入限的論斷。</p>");
+    }).join("") + "<h4>流年太歲、斗君</h4>" + (prefs.show.plain !== false ? "<ul><li>" + esc(L.ming["歲君"].白話.白) + "</li><li>" + esc(djT[1]) + "</li></ul>" : "") +
+      zwSrc([{ name: "歲君", page: L.ming["歲君"].p, src: L.ming["歲君"].文.concat(L.ming["歲君"].限) }, { name: "斗君（" + zwName(dj) + "）", page: g ? g.p : L.ming["斗君"].p, src: [djT[0]] }], 0);
   }
   function zwYearInfo(ln) {
     var ch = zw.ch, B = window.Ziwei.BR, nm = function (i) { return zwName(ch.palaces[i]) + "（" + B[i] + "）"; }, s = ln.stars;
     return "<ul><li>" + (ln.daxian ? (ln.daxian.child ? "童限" : "大限") + "在<b>" + nm(ln.daxian.palace.idx) + "</b>" + (ln.daxian.child ? "，還沒進入第一個大限" : "，管 " + ln.daxian.palace.daxian.from + "–" + ln.daxian.palace.daxian.to + " 歲") : "已超過盤上所排的大限") + "。</li>" +
       "<li>小限在<b>" + nm(ln.xiaoxian) + "</b>；流年太歲在<b>" + nm(ln.taisui) + "</b>。</li>" +
       "<li>流年斗君在" + nm(ln.doujun) + "，即這一年正月所在的宮，以後每月順推一宮。</li>" +
-      '<li class="muted">流年諸星：' + Object.keys(s).map(function (k) { return k + B[s[k]]; }).join("、") + "。</li></ul>";
+      '<li class="muted">流年諸星：' + Object.keys(s).map(function (k) { return k + B[s[k]]; }).join("、") + "。</li></ul>" + zwLimits(ln);
   }
   function zwDraw() {
     var ch = zw.ch, ln = window.Ziwei.liunian(ch, zw.year, ch.lunar.year), l = ch.lunar;
@@ -1013,7 +1052,7 @@
         "<li>" + l.stem + "年四化：" + ch.sihua.map(function (s, i) { return s + "化" + window.Ziwei.HUA[i]; }).join("、") + "。</li></ul>" +
         '<p class="muted">兩種排法差在四處：大限從命宮的下一宮起（照書）或從命宮起（通行）；火星、鈴星只看生年（照書）或再加生時（通行）；壬年化科為天府（照書）或左輔（通行）；閏月一律算下個月（照書）或以十五日為界（通行）。和其他軟體比對時，請選「通行排法」。</p>' +
         '<p class="muted">庚年的化科、化忌各派不同，本程式照書中口訣：天同化科、太陰化忌。' + esc(window.ZiweiData.bright) + "書中廟旺圖沒有列的星，就不標強弱。</p>") +
-      '<p class="muted">星曜與宮位的說明是本程式寫的基本介紹，不是對個人的論斷。紫微斗數是傳統命理，僅供認識與娛樂，請勿據以決定健康、婚姻、財務等事。</p>';
+      '<p class="muted">「書中論斷」的原文出自《紫微斗數全書》（書頁 88–148），星曜介紹與白話是本程式寫的。同一顆星的好壞要和三方四正、四化合看，不宜只憑一句下結論。紫微斗數是傳統命理，僅供認識與娛樂，請勿據以決定健康、婚姻、財務等事。</p>';
     zwDraw();
     $("#zw-year").addEventListener("change", function (e) { zw.year = +e.target.value; zwDraw(); });
     $("#zw-grid").addEventListener("click", function (e) {
@@ -1036,7 +1075,8 @@
     keepBirth($("#zw-remember").checked ? { d: d, t: t, s: sx.value, z: late, m: mode } : null);
     zw.note = q.hour !== +n[1] ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : "";
     zw.ch = window.Ziwei.fromDate(when, sx.value === "m", { lateZiNextDay: late, mode: mode });
-    renderZw();
+    var ch = zw.ch;
+    lazy("ZiweiLun", "js/data-ziwei-lun.js", function () { if (zw.ch === ch) renderZw(); });
   }
   function initZw() {
     $("#btn-ziwei").addEventListener("click", function () { navigate("ziwei"); });
@@ -1207,7 +1247,7 @@
     $$("[data-go]").forEach(function (b) { b.addEventListener("click", function () { navigate(b.getAttribute("data-go")); }); });
     $("#prefs-checks").addEventListener("change", function (e) {
       var k = e.target.getAttribute("data-show"); if (!k) return;
-      prefs.show[k] = e.target.checked; savePrefs(); if (last) renderResult(last, { noScroll: true });
+      prefs.show[k] = e.target.checked; savePrefs(); if (last) renderResult(last, { noScroll: true }); if (zw.ch) zwDraw();
     });
     $("#pref-monthMode").addEventListener("change", function (e) {
       prefs.monthMode = e.target.value; savePrefs();

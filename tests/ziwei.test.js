@@ -118,3 +118,48 @@ test("農曆表：內建農曆算錯的年份、閏月、年界", () => {
   assert.strictEqual(f(2033, 12, 22), "2033/-11/1");
   assert.strictEqual(f(2000, 2, 5), "2000/1/1");
 });
+
+// ---------- 書中各宮論斷 ----------
+const L = require("../js/data-ziwei-lun.js");
+const GONG = Z.PALACES.filter((n) => n !== "命宮");
+test("論斷資料：十四主星在十二宮都有條文或說明，命宮各星的十二宮位不缺不重", () => {
+  assert.deepStrictEqual(Object.keys(L.gong), GONG);
+  for (const m of Z.MAIN) {
+    const d = L.ming[m];
+    assert.ok(d.文.length && d.男.length && d.女.length && d.限.length && d.白話.白 && d.白話.男 && d.白話.女 && d.白話.限, m);
+    const b = d.位.map((x) => x[0]).join("");
+    assert.strictEqual(new Set(b).size, b.length, m); assert.strictEqual(b.length, m === "天梁" ? 10 : 12, m);   // 書中天梁沒有巳亥
+    for (const g of GONG) assert.ok(L.gong[g].s[m] !== undefined, g + m);
+  }
+  const blank = GONG.flatMap((g) => L.gong[g].t.map((t, k) => t[0] ? "" : g + Object.keys(L.gong[g].s).find((n) => L.gong[g].s[n] === k)).filter(Boolean));
+  assert.deepStrictEqual(blank, ["財帛七殺", "疾厄貪狼", "疾厄天梁", "奴僕天府", "田宅七殺", "福德天梁"]);              // 書中原缺
+  GONG.forEach((g) => { assert.ok(L.gong[g].s.斗君 !== undefined); L.gong[g].t.forEach((t) => assert.ok(t[1])); });
+});
+test("論斷資料：〔〕成對、歌訣每首二十八字、沒有殘留簡體字", () => {
+  const all = JSON.stringify(L);
+  assert.strictEqual(all.split("〔").length, all.split("〕").length);
+  assert.ok(!/[权禄寿陈门军贞机关杀阴阳华会宫财疾厄迁仆业亲强难发聪岁对这说书与为无从来东见长张义变尽]/.test(all.replace(/[疾厄來]/g, "")));
+  for (const k in L.ming) for (const s of "男女命限") for (const t of L.ming[k][s] || [])
+    assert.strictEqual(t.replace(/〔[^〕]*〕/g, "").replace(/[，。]/g, "").length, 28, k + s + t);
+});
+test("同宮句：只取真正同宮的星，並認得底本更正", () => {
+  const t = L.gong.夫妻.t[L.gong.夫妻.s.紫微][0];
+  assert.deepStrictEqual(Z.together(t, ["天府"]), ["天府同，諧老"]);
+  assert.deepStrictEqual(Z.together(t, ["天機"]), []);
+  const n = L.gong.奴僕.t[L.gong.奴僕.s.天同][0];
+  assert.deepStrictEqual(Z.together(n, ["太陰"]), ["太陽〔太陰〕同，得力"]);
+  assert.deepStrictEqual(Z.together(L.gong.兄弟.t[L.gong.兄弟.s.天梁][0], ["天同"]), ["天同同，三人"]);
+});
+test("每盤每宮都有論斷，男女歌訣不混用，入限論斷不缺", () => {
+  for (let i = 0; i < 600; i++) {
+    const s = i % 60, male = i % 7 < 3, c = Z.build({ stem: Z.STEMS[s % 10], branch: BR[s % 12], month: 1 + i * 7 % 12, day: 1 + i * 11 % 30, hour: i * 5 % 12, male, mode: i % 2 ? "common" : "book" });
+    c.palaces.forEach((p, k) => {
+      const r = Z.judge(c, k, L), names = r.items.map((x) => x.name).join();
+      (p.main.length ? p.main : c.palaces[(k + 6) % 12].main).forEach((x) => assert.ok(names.includes(x.name), p.name + x.name));
+      assert.strictEqual(r.borrow, !p.main.length);
+      r.items.forEach((x) => { assert.ok(x.plain[0]); x.src.forEach((y) => assert.ok(y[1] && y[0] !== (male ? "女命歌" : "男命歌"))); });
+      r.missing.forEach((n) => assert.ok(!Z.MAIN.includes(n)));
+      const m = Z.limitOf(c, k, L); assert.ok(m.items.length); m.items.forEach((x) => assert.ok(x.plain && x.src.length));
+    });
+  }
+});

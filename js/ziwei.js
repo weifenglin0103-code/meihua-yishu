@@ -145,6 +145,87 @@
     return ch;
   }
 
+  // ---------- 書中論斷（資料在 data-ziwei-lun.js）----------
+  var SHA = ["擎羊", "陀羅", "火星", "鈴星", "天空", "地劫"];
+  function fixed(t) { return t.replace(/([^〔〕，。；、]{1,2})〔([^〕]{1,2})〕/g, function (m, a, b) { return a.slice(0, Math.max(0, a.length - b.length)) + b; }); }
+  // 從「天府同，諧老；天相同，宜年少」這類條文中，取出同宮的星 names 所在的各句
+  function together(text, names) {
+    var out = [];
+    text.split(/[。；]/).forEach(function (seg) {
+      var ps = seg.split("，");
+      ps.forEach(function (x, k) {
+        var f = fixed(x); if (!/同$/.test(f)) return;
+        var who = f.slice(0, -1).split("、"); if (!names.some(function (n) { return who.indexOf(n) >= 0; })) return;
+        var e = k + 1; while (e < ps.length && !/同$/.test(ps[e])) e++;
+        if (e > k + 1) out.push(ps.slice(k, e).join("，"));
+      });
+    });
+    return out;
+  }
+  // 這一宮要論的星：沒有主星時借對宮主星
+  function starsOf(ch, i) {
+    var p = ch.palaces[i], main = p.main, borrow = !main.length;
+    if (borrow) main = ch.palaces[m12(i + 6)].main;
+    return { borrow: borrow, main: main, all: main.map(function (x) { return x.name; }).concat(p.aux.map(function (x) { return x.name; })),
+      hua: main.concat(p.aux).filter(function (x) { return x.hua; }) };
+  }
+  function shaOf(ch, i) {
+    var o = [];
+    [0, 4, 6, 8].forEach(function (k) { ch.palaces[m12(i + k)].aux.forEach(function (x) { if (SHA.indexOf(x.name) >= 0) o.push(x.name); }); });
+    return o;
+  }
+  function mingKey(n) { return n === "天魁" || n === "天鉞" ? "魁鉞" : n; }
+  // 某宮的書中論斷：items = [{name, page, plain:[白話], quote:[同宮各句], src:[[標題, 原文]], note}]，missing = 書中此宮沒有列的星
+  function judge(ch, i, data) {
+    var p = ch.palaces[i], S = starsOf(ch, i), sx = ch.male ? "男" : "女", items = [], missing = [], seen = {};
+    if (p.name === "命宮") {
+      var add = function (key, name, bright) {
+        var d = data.ming[key]; if (!d || seen[key]) { if (!d) missing.push(name); return; } seen[key] = 1;
+        var w = d.白話, it = { name: name, page: d.p, plain: w.白 ? [w.白] : [], quote: [], src: [], note: d.n || "" };
+        ["命", sx].forEach(function (k) { if (w[k]) it.plain.push((k === "命" ? "" : k + "命：") + w[k]); });
+        (d.文 || []).forEach(function (t) { it.src.push(["", t]); });
+        if (d.位 && !bright) {
+          var hit = d.位.filter(function (x) { return x[0].indexOf(p.branch) >= 0; });
+          hit.forEach(function (x) { it.src.push([p.branch + "宮", x[1]]); it.quote.push(x[1]); });
+          it.quoteLab = "在" + p.branch + "宮的句子";
+        }
+        ["命", sx].forEach(function (k) { (d[k] || []).forEach(function (t) { it.src.push([k === "命" ? "入命歌" : sx + "命歌", t]); }); });
+        items.push(it);
+      };
+      S.main.forEach(function (x) { add(x.name, x.name, S.borrow); });
+      p.aux.forEach(function (x) { add(mingKey(x.name), mingKey(x.name) === "魁鉞" ? "天魁、天鉞" : x.name); });
+      if (S.all.indexOf("火星") >= 0 || S.all.indexOf("鈴星") >= 0) add("火鈴", "火星、鈴星合論");
+      S.hua.forEach(function (x) { add("化" + x.hua, x.name + "化" + x.hua); });
+      if (S.hua.length) add("四化", "四化總論");
+    } else {
+      var g = data.gong[p.name], one = function (n, label) {
+        var k = g.s[n]; if (k === undefined) { missing.push(n); return; } if (seen[k]) return; seen[k] = 1;
+        var t = g.t[k], names = Object.keys(g.s).filter(function (x) { return g.s[x] === k; });
+        items.push({ name: label || names.join("、"), page: g.p, plain: [t[1]], quote: n === "總論" ? [] : together(t[0], S.all.filter(function (x) { return x !== n; })), src: t[0] ? [["", t[0]]] : [], note: "" });
+      };
+      if (g.s.總論 !== undefined) one("總論");
+      S.all.forEach(function (n) { one(n); });
+      Object.keys(g.s).forEach(function (n) { if (/^定|^歲限$/.test(n)) one(n); });
+    }
+    return { items: items, missing: missing, borrow: S.borrow, sha: shaOf(ch, i) };
+  }
+  // 大限、小限走到某宮時的「入限」論斷
+  function limitOf(ch, i, data) {
+    var S = starsOf(ch, i), keys = [], out = [];
+    S.all.forEach(function (n) { n = mingKey(n); if (keys.indexOf(n) < 0) keys.push(n); });
+    if (S.all.indexOf("火星") >= 0 && S.all.indexOf("鈴星") >= 0) keys.push("火鈴");
+    if (S.all.indexOf("地劫") >= 0 && S.all.indexOf("天空") >= 0) keys.push("劫空");
+    ch.palaces[i].minor.forEach(function (n) { if (n === "天傷" || n === "天使") keys.push(n); });
+    S.hua.forEach(function (x) { keys.push("化" + x.hua); });
+    keys.forEach(function (k) {
+      var d = data.ming[k]; if (!d || !d.限) return;
+      var h = S.hua.filter(function (x) { return "化" + x.hua === k; })[0];
+      out.push({ name: h ? h.name + k : k === "魁鉞" ? "天魁、天鉞" : k === "劫空" ? "地劫、天空" : k === "火鈴" ? "火星、鈴星" : k, page: d.p, plain: d.白話.限, src: (k === "天傷" || k === "天使" ? d.文 : []).concat(d.限) });
+    });
+    return { items: out, borrow: S.borrow };
+  }
+
   return { PALACES: PALACES, MAIN: MAIN, LEVELS: LEVELS, BR: BR, STEMS: STEMS, HUA: HUA, ziweiPos: ziweiPos, brightness: brightness, build: build,
-    xiaoxian: xiaoxian, daxianAt: daxianAt, liunian: liunian, lunarOf: lunarOf, fromDate: fromDate };
+    xiaoxian: xiaoxian, daxianAt: daxianAt, liunian: liunian, lunarOf: lunarOf, fromDate: fromDate,
+    together: together, judge: judge, limitOf: limitOf };
 });
