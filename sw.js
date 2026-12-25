@@ -1,13 +1,12 @@
 /* 離線快取（Service Worker）
  * 策略：安裝時預先快取所有程式檔；之後
- *  - 頁面導覽：網路優先，失敗時用快取（離線也能開）
- *  - 其他同源檔案：先回快取、背景更新（下次開啟就是新版）
+ *  - 頁面導覽與其他同源檔案：快取優先（開啟即時、離線可用；快取沒有才走網路）
  *  - 跨網域（例如 Supabase）：不攔截，一律走網路
  * 更新程式後，把 VERSION 改一個新值，舊快取會在啟用時清掉。
  * 更新流程：新版安裝後「先等待」，頁面會顯示「有新版本」橫幅；使用者按「立即更新」時，
  * 頁面傳來 SKIP_WAITING 訊息，新版才接手並重新載入（不會在使用中途悄悄換掉畫面）。
  */
-var VERSION = "meihua-v14";
+var VERSION = "meihua-v15";
 var ASSETS = [
   "./", "index.html", "manifest.webmanifest", "css/style.css",
   "js/config.js", "js/data-zhouyi.js", "js/data-meihua.js", "js/data-guaying.js", "js/data-baihua.js", "js/data-zi.js", "js/core.js", "js/app.js",
@@ -40,26 +39,16 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 不攔截跨網域
 
-  if (req.mode === "navigate") {
-    e.respondWith(
-      fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(VERSION).then(function (c) { c.put("index.html", copy); });
-        return res;
-      }).catch(function () {
-        return caches.match("index.html").then(function (r) { return r || caches.match("./"); });
-      })
-    );
-    return;
-  }
-
+  // 版本化快取：每個版本的檔案在安裝時一次抓齊，之後一律「快取優先」。
+  // 不再於背景重抓（避免每次開啟都重新下載、也避免新舊檔案混用）；有新版時由 VERSION 變更 + 更新視窗負責。
+  var isNav = req.mode === "navigate";
   e.respondWith(
-    caches.match(req).then(function (cached) {
-      var net = fetch(req).then(function (res) {
-        if (res && res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
+    caches.match(isNav ? "index.html" : req, { ignoreSearch: isNav }).then(function (cached) {
+      if (cached) return cached;
+      return fetch(req).then(function (res) {
+        if (res && res.ok && !isNav) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
         return res;
-      }).catch(function () { return cached; });
-      return cached || net;
+      }).catch(function () { return isNav ? caches.match("./") : Response.error(); });
     })
   );
 });
