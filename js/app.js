@@ -825,6 +825,123 @@
     $("#btn-lingqi").addEventListener("click", function () { navigate("lingqi"); });
   }
 
+  // ---------- 河洛理數 ----------
+  var HL_KEY = "meihua.heluo.v1";        // 生辰只在勾選「記住」時存於本機，不寫入歷史紀錄、不上傳
+  var hl = { ch: null, waiting: [], loading: false };
+  function ensureHl(cb) {                // 斷語資料較大，用到才載入；載入失敗仍可排盤（只少了書中斷語）
+    if (window.HeluoData) { cb(); return; }
+    hl.waiting.push(cb);
+    if (hl.loading) return;
+    hl.loading = true;
+    loadScript("js/data-heluo.js", function () { hl.loading = false; var w = hl.waiting; hl.waiting = []; w.forEach(function (f) { f(); }); });
+  }
+  function hlHexCard(label, hex, pos) {
+    return '<div class="hexcard"><div class="lab">' + label + "</div>" + guaHtml(hex.lines, pos).replace("動</i>", "◀</i>").replace("動爻第", "所值第") +
+      '<div class="nm">' + esc(hex.full) + '</div><div class="no">' + esc(window.Heluo.yaoName(hex.lines, pos)) + "</div></div>";
+  }
+  function hlName(hex, pos) { return hex.name + "卦" + window.Heluo.yaoName(hex.lines, pos); }
+  var HL_LAB = { "叶": "叶（相合）", "不叶": "不叶（不合）", "歲運": "歲運逢之" };
+  function hlSplit(t) {
+    return window.Heluo.splitText(t).map(function (x) { return '<p class="lq-note"><b>' + (HL_LAB[x.k] || x.k) + "</b>" + esc(x.t) + "</p>"; }).join("");
+  }
+  function hlText(hex, pos, full) {
+    var z = window.ZhouyiData.HEXAGRAMS[hex.num - 1], y = z.yao[pos - 1], pl = C.plainHex(hex.num);
+    var d = window.HeluoData && window.HeluoData[hex.num];
+    var h = '<blockquote class="lq-xiang"><b>' + esc(y.pos) + "</b>（爻辭）：" + esc(y.text) + "</blockquote>";
+    if (prefs.show.plain) h += "<p><b>爻辭白話</b>：" + esc(pl.yao[pos - 1]) + "</p>";
+    if (d && d.b && d.b[pos - 1] && prefs.show.plain) h += "<p><b>書中斷語大意</b>：" + esc(d.b[pos - 1]) + "</p>";
+    if (d && d.y[pos - 1]) h += full ? "<h3>書中斷語（原文）</h3>" + hlSplit(d.y[pos - 1]) :
+      '<details class="hl-src"><summary>書中斷語（原文）</summary>' + hlSplit(d.y[pos - 1]) + "</details>";
+    return h;
+  }
+  function hlGua(hex) {
+    var d = window.HeluoData && window.HeluoData[hex.num];
+    return d ? "<h3>" + esc(hex.name) + "卦總論（原文）</h3><p>" + esc(d.g) + '</p><p class="muted">《河洛真數》卷之二，書頁 ' + d.p + " 起。</p>" : "";
+  }
+  function hlYearHtml(age) {
+    var ch = hl.ch, ln = window.Heluo.liunianAt(ch.segments, age, ch.birthYear);
+    return "<h3>" + (ch.birthYear + age - 1) + " 年（虛歲 " + age + "）：" + esc(hlName(ln.hex, ln.pos)) + "</h3>" + hlText(ln.hex, ln.pos);
+  }
+  function renderHl(ch, bornWall, stdNote) {
+    var H = window.Heluo, now = new Date(), at = H.at(ch, now), p = ch.pillars;
+    var alive = !at.outOfRange, sum = (ch.yang ? "陽" : "陰") + "命" + (ch.male ? "男" : "女");
+    var MON = ["正", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+    var html = '<section class="card conclusion" aria-labelledby="hl-title">' +
+      '<div class="concl-top"><h2 id="hl-title" class="big" tabindex="-1">' + esc(ch.xiantian.full) + " → " + esc(ch.houtian.full) + "</h2></div>" +
+      '<p class="sub2">八字：' + [p.year, p.month, p.day, p.hour].map(esc).join("　") + "　" + sum + "</p>" +
+      '<div class="grid3">' + hlHexCard("先天卦（前半生）", ch.xiantian, ch.yuantang) + hlHexCard("後天卦（後半生）", ch.houtian, ch.houtianYuantang) +
+      (alive ? hlHexCard(at.year + " 流年", at.liunian.hex, at.liunian.pos) : "") + "</div>" +
+      '<p class="muted">◀ 標示的一爻，在先天卦、後天卦叫「元堂」，代表本人所在的位置；在流年卦則是當年所值之爻。先天卦管 1–' + ch.segments[5].to + " 歲，後天卦管 " + ch.segments[6].from + "–" + ch.segments[11].to + " 歲（虛歲）。</p>" +
+      (stdNote ? '<p class="muted">' + esc(stdNote) + "</p>" : "") +
+      (ch.extra.nearBoundary ? '<p class="warnbox">出生時間接近換月的節氣（' + esc(ch.extra.term) + "前後一天半內），月柱可能差一個月，請用萬年曆確認交節時刻。</p>" : "") + "</section>";
+    if (alive) {
+      html += lqSect("現在的運", "虛歲 " + at.age + "・" + hlName(at.liunian.hex, at.liunian.pos),
+        "<h3>大限（" + at.segment.from + "–" + at.segment.to + " 歲）：" + esc(at.segment.phase) + esc(hlName(at.segment.hex, at.segment.pos)) + "</h3>" + hlText(at.segment.hex, at.segment.pos) +
+        "<h3>流年 " + at.year + "：" + esc(hlName(at.liunian.hex, at.liunian.pos)) + "</h3>" + hlText(at.liunian.hex, at.liunian.pos) +
+        "<h3>流月（" + MON[at.monthIdx] + "月，" + esc(at.term) + "起）：" + esc(hlName(at.liuyue.hex, at.liuyue.pos)) + "</h3>" + hlText(at.liuyue.hex, at.liuyue.pos) +
+        "<h3>今日：" + esc(hlName(at.liuri.hex, at.liuri.line)) + "</h3>" + hlText(at.liuri.hex, at.liuri.line) +
+        (at.nearBoundary ? '<p class="muted">今天接近換月的節氣，流月、流日可能差一位。</p>' : ""), true);
+    }
+    else html += '<p class="warnbox">現在的虛歲已超過書中所排的 ' + ch.segments[11].to + " 歲，書中沒有再往後的大限與流年，所以不列「現在的運」；這不代表壽命。</p>";
+    html += lqSect("先天卦：本命與前半生", hlName(ch.xiantian, ch.yuantang), hlText(ch.xiantian, ch.yuantang, true) + hlGua(ch.xiantian));
+    html += lqSect("後天卦：後半生", hlName(ch.houtian, ch.houtianYuantang), hlText(ch.houtian, ch.houtianYuantang, true) + hlGua(ch.houtian));
+    html += lqSect("一生大限", "陽爻九年、陰爻六年",
+      '<div class="hl-scroll"><table class="hl-table"><thead><tr><th scope="col">虛歲</th><th scope="col">西元</th><th scope="col">所值</th></tr></thead><tbody>' + ch.segments.map(function (g) {
+        var cur = alive && at.age >= g.from && at.age <= g.to;
+        return "<tr" + (cur ? ' class="cur" aria-current="true"' : "") + "><td>" + g.from + "–" + g.to + "</td><td>" + (ch.birthYear + g.from - 1) + "–" + (ch.birthYear + g.to - 1) + "</td><td>" + g.phase + "・" + esc(hlName(g.hex, g.pos)) + (cur ? "（現在）" : "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>");
+    var last = ch.segments[11].to, opts = "", sel = alive ? Math.min(last, at.age) : 1;
+    for (var a = 1; a <= last; a++) opts += '<option value="' + a + '"' + (a === sel ? " selected" : "") + ">" + (ch.birthYear + a - 1) + "（" + a + " 歲）</option>";
+    html += lqSect("查某一年", "選年份看流年", '<label class="field">年份 <select id="hl-year">' + opts + '</select></label><div id="hl-yearbox" aria-live="polite">' + hlYearHtml(sel) + "</div>" +
+      '<p class="muted">一年從立春（約 2 月 4 日）起算。</p>');
+    function has(o, name) { return "<li>" + name + "屬" + o.name + "：" + (o.has ? "卦中有，得" + name : o.reverse ? "卦中無，且遇相反之卦" : "卦中無") + "</li>"; }
+    html += lqSect("怎麼算出來的", "取數、元堂、元氣化工",
+      "<ul><li>八字取數：單數相加得天數 " + ch.tian + "，雙數相加得地數 " + ch.di + "。</li>" +
+      "<li>天數餘 " + ch.tianRemain + "，得" + H.TNAME[ch.tianTrigram] + "；地數餘 " + ch.diRemain + "，得" + H.TNAME[ch.diTrigram] + "。" + (ch.tianRemain === 5 || ch.diRemain === 5 ? "餘五寄中宮，依" + ch.yuanName + "寄宮詩取卦。" : "") + "</li>" +
+      "<li>" + sum + "，" + (ch.tianOnTop ? "天數在上、地數在下" : "天數在下、地數在上") + "，成" + esc(ch.xiantian.full) + "。</li>" +
+      "<li>" + p.hour[1] + "時生，元堂在" + esc(H.yaoName(ch.xiantian.lines, ch.yuantang)) + "；此爻陰陽互變，內外卦對調，成" + esc(ch.houtian.full) + "。</li>" +
+      has(ch.yuanqi.tian, "天元氣") + has(ch.yuanqi.di, "地元氣") + (ch.huagong ? has(ch.huagong, "化工") : "") + "</ul>" +
+      '<p class="muted">元氣看出生年，化工看出生季節；書中以卦中具備為吉。「叶」同「協」，指命格與卦爻相合；是否相合書中要綜合得時、得位、元氣、化工等判斷，程式不代為論定，所以兩種斷語都列出。</p>' +
+      '<p class="muted">書中沒有寫明、由本程式依文意推定的有：純陽卦與純陰卦「自上行下」的數法、以節氣分月、每月只排三十日。書中另有「三至尊」換卦的例外（坎、屯、蹇的九五與上六），原文語意不明，未採用。</p>');
+    html += '<p class="muted">《河洛真數》是古代命書，用語帶有當時的階級與性別觀念，也常有斷言貧富壽夭的話。僅供認識古籍與娛樂，請勿據以決定健康、婚姻、財務等事。</p>';
+    $("#hl-result").innerHTML = html;
+    $("#hl-year").addEventListener("change", function (e) { $("#hl-yearbox").innerHTML = hlYearHtml(+e.target.value); });
+    $("#hl-title").focus({ preventScroll: true });
+    try { $("#hl-result").scrollIntoView({ block: "start", behavior: "auto" }); } catch (err) { /* 忽略 */ }
+    announce("河洛理數：先天" + ch.xiantian.full + "，後天" + ch.houtian.full);
+  }
+  function doHl() {
+    var H = window.Heluo, err = $("#hl-err"), d = $("#hl-date").value, t = $("#hl-time").value, sx = $('input[name="hl-sex"]:checked');
+    err.hidden = true;
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d), n = /^(\d\d):(\d\d)/.exec(t);
+    if (!m || !n || !sx) { err.textContent = "請填出生日期、時間，並選擇性別。"; err.hidden = false; return; }
+    var when = H.wallToDate(+m[1], +m[2], +m[3], +n[1], +n[2]);
+    if (when > new Date()) { err.textContent = "出生時間不能晚於現在。"; err.hidden = false; return; }
+    var remember = $("#hl-remember").checked, late = $("#hl-latezi").checked;
+    try {
+      if (remember) localStorage.setItem(HL_KEY, JSON.stringify({ d: d, t: t, s: sx.value, z: late }));
+      else localStorage.removeItem(HL_KEY);
+    } catch (e) { /* 無法存取時略過 */ }
+    var q = H.parts8(when), shifted = q.hour !== +n[1];
+    var ch = hl.ch = H.fromDate(when, sx.value === "m", { lateZiNextDay: late });
+    ensureHl(function () { if (hl.ch === ch) renderHl(ch, null, shifted ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : ""); });
+  }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function initHl() {
+    $("#btn-heluo").addEventListener("click", function () { navigate("heluo"); });
+    $("#hl-form").addEventListener("submit", function (e) { e.preventDefault(); doHl(); });
+    $("#hl-remember").addEventListener("change", function (e) {
+      if (!e.target.checked) { try { localStorage.removeItem(HL_KEY); } catch (x) { /* 忽略 */ } }
+    });
+    try {
+      var s = JSON.parse(localStorage.getItem(HL_KEY) || "null");
+      if (s) {
+        $("#hl-date").value = s.d; $("#hl-time").value = s.t; $("#hl-latezi").checked = s.z !== false; $("#hl-remember").checked = true;
+        var r = $('input[name="hl-sex"][value="' + (s.s === "f" ? "f" : "m") + '"]'); if (r) r.checked = true;
+      }
+    } catch (e) { /* 忽略壞掉的資料 */ }
+  }
+
   // ---------- 起卦流程 ----------
   var last = null, casting = false;
   function doCast() {
@@ -904,11 +1021,11 @@
   // ---------- 事件綁定 ----------
   // ---------- 分頁（一次只顯示一頁；用網址 # 記錄，瀏覽器的返回鍵可用）----------
   var refreshVersion = null;   // 由 initPwa 設定：重新讀取「目前版本」
-  var VIEWS = ["home", "history", "xiang", "lingqi", "prefs", "account"];
+  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "prefs", "account"];
   var currentView = "home";
-  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
+  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
   function routeFromHash() {
-    var m = /^#\/(history|xiang|lingqi|prefs|account)$/.exec(location.hash);
+    var m = /^#\/(history|xiang|lingqi|heluo|prefs|account)$/.exec(location.hash);
     if (m) return m[1];
     if (location.hash === "" || location.hash === "#/") return "home";
     return null;   // 未知 hash（跳到內容連結 #main、Supabase 登入回傳等）：不改變目前頁面
@@ -1011,6 +1128,7 @@
     // 歷史
     $("#btn-history").addEventListener("click", function () { navigate("history"); });
     initLq();
+    initHl();
     $("#history-list").addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
       var o = b.getAttribute("data-open"), d = b.getAttribute("data-del");

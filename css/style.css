@@ -254,3 +254,14 @@ ul.advice li { margin: 4px 0; }
 .lq-poem { margin: var(--s2) 0; line-height: 1.9; }
 .lq-note { margin: var(--s2) 0; }
 .lq-note b { display: inline-block; min-width: 3.2em; }
+
+/* 河洛理數 */
+.hl-sex { border: 0; padding: 0; margin: var(--s3) 0; }
+.hl-sex label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; min-height: var(--tap); margin-right: 20px; }
+.hl-scroll { overflow-x: auto; }
+.hl-table { width: 100%; border-collapse: collapse; }
+.hl-table th, .hl-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.hl-table tr.cur { background: var(--soft); font-weight: 700; }
+.hl-src > summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--accent); }
+.warnbox { margin: var(--s2) 0; padding: var(--s2) var(--s3); border: 1px solid var(--warn); border-radius: 8px; color: var(--warn); font-size: var(--fs-sm); }
+#hl-form p label { flex-direction: row; align-items: center; gap: var(--s2); min-height: var(--tap); color: var(--ink); }
