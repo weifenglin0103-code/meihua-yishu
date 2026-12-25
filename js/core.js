@@ -73,14 +73,42 @@
     return o;
   }
 
+  // 農曆表：1899–2100 年，每年四碼（36 進位）。低 13 位元為各月大小（1＝三十日，正月在最低位，閏月依序插入），其上為閏月月份。
+  // 不直接用瀏覽器內建農曆：它在 1917、1922、1954、1955、1987、1998、2012、2018、2027、2030、2070 年有月首差一日或閏月錯置。
+  // 本表已用天文朔日計算核對。
+  var LUNAR_START = Date.UTC(1899, 1, 10) / 86400000, LUNAR_FIRST = 1899, LUNAR_TABLE =
+    "02511j2q01g202w5100a018r023f0thy012i028p0h8y01g217ad027902170zor00j1012j0ew902p51e3602vm02lh10st021i00ja0tkl01ck02w90ioi" +
+    "02vm14iu010r021j0zau028q01ck0lvt01ft1cpf0237010r13yz023x012i0uol02as02890hw302391cfh0112023x0zvu014i02p10oqy02mi1gnp023b" +
+    "011y141h025101ci0s6d02w5018q0lg7023f1cgq012i0295107m028i02790tor02171inf00j1012l146h02p502oi0v1h02lh1wel021i00ja131x01cl" +
+    "02w911n602vm02li0l06021j1iom00nu01cl103t01ft01ar0tgr010r021n0guy012i1dn902as028910ur0239010t0re502451p62015e02p117pm02mi" +
+    "02hh0tgu011y02450gxe01ci14th01et018r0y3b02i301220l3q0295224y028i0279174b021700x70wnv014d02960i1e02oi1e0502lh021h0zot00xi" +
+    "014l0lnu02x51klu02vm02li13yu021j00ye0qmt01g501ft0lub01ar1cff010r021n0ztm012i02910tvu028a1jth0239010t14190245014a0rl102p1" +
+    "02mi0olx02hi1d8u011y02450zw201ci02w50s3u01aj1h1z00x70123142e029601g20tut0285022z0gpn00x7";
+  function lunarFromTable(y, m, d) {
+    var n = Date.UTC(y, m - 1, d) / 86400000 - LUNAR_START;
+    if (n < 0) return null;
+    for (var i = 0; i < LUNAR_TABLE.length / 4; i++) {
+      var v = parseInt(LUNAR_TABLE.substr(i * 4, 4), 36), leap = v >> 13, count = leap ? 13 : 12;
+      for (var k = 0; k < count; k++) {
+        var len = 29 + (v >> k & 1);
+        if (n < len) return { year: LUNAR_FIRST + i, month: leap && k >= leap ? k : k + 1, day: n + 1, isLeap: !!leap && k === leap };
+        n -= len;
+      }
+    }
+    return null;
+  }
+
   function lunarInfo(date) {
-    var f = new Intl.DateTimeFormat("en-u-ca-chinese", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric" });
-    var raw = {};
-    f.formatToParts(date).forEach(function (p) { raw[p.type] = p.value; });
-    var ry = parseInt(raw.relatedYear, 10);
+    var z = zonedParts(date), l = lunarFromTable(z.year, z.month, z.day);
+    if (!l) {                                                  // 超出表的範圍才用內建農曆
+      var raw = {};
+      new Intl.DateTimeFormat("en-u-ca-chinese", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric" })
+        .formatToParts(date).forEach(function (p) { raw[p.type] = p.value; });
+      l = { year: parseInt(raw.relatedYear, 10), month: parseInt(raw.month, 10), day: parseInt(raw.day, 10), isLeap: /bis|閏|leap/i.test(raw.month) };
+    }
+    var ry = l.year;
     return {
-      year: ry, month: parseInt(raw.month, 10), day: parseInt(raw.day, 10),
-      isLeap: /bis|閏|leap/i.test(raw.month),
+      year: ry, month: l.month, day: l.day, isLeap: l.isLeap,
       yearBranchNum: ((ry - 4) % 12 + 12) % 12 + 1, // 子=1…亥=12（p.14）
       ganzhi: D.STEMS[((ry - 4) % 10 + 10) % 10] + D.BRANCHES[((ry - 4) % 12 + 12) % 12]
     };

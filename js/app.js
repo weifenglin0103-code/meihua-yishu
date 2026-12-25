@@ -826,7 +826,7 @@
   }
 
   // ---------- 河洛理數 ----------
-  var HL_KEY = "meihua.heluo.v1";        // 生辰只在勾選「記住」時存於本機，不寫入歷史紀錄、不上傳
+  var HL_KEY = "meihua.heluo.v1";        // 生辰只在勾選「記住」時存於本機，不寫入歷史紀錄、不上傳；河洛理數與紫微斗數共用
   var hl = { ch: null, waiting: [], loading: false };
   function ensureHl(cb) {                // 斷語資料較大，用到才載入；載入失敗仍可排盤（只少了書中斷語）
     if (window.HeluoData) { cb(); return; }
@@ -918,10 +918,7 @@
     var when = H.wallToDate(+m[1], +m[2], +m[3], +n[1], +n[2]);
     if (when > new Date()) { err.textContent = "出生時間不能晚於現在。"; err.hidden = false; return; }
     var remember = $("#hl-remember").checked, late = $("#hl-latezi").checked;
-    try {
-      if (remember) localStorage.setItem(HL_KEY, JSON.stringify({ d: d, t: t, s: sx.value, z: late }));
-      else localStorage.removeItem(HL_KEY);
-    } catch (e) { /* 無法存取時略過 */ }
+    keepBirth(remember ? { d: d, t: t, s: sx.value, z: late } : null);
     var q = H.parts8(when), shifted = q.hour !== +n[1];
     var ch = hl.ch = H.fromDate(when, sx.value === "m", { lateZiNextDay: late });
     ensureHl(function () { if (hl.ch === ch) renderHl(ch, null, shifted ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : ""); });
@@ -930,16 +927,122 @@
   function initHl() {
     $("#btn-heluo").addEventListener("click", function () { navigate("heluo"); });
     $("#hl-form").addEventListener("submit", function (e) { e.preventDefault(); doHl(); });
-    $("#hl-remember").addEventListener("change", function (e) {
-      if (!e.target.checked) { try { localStorage.removeItem(HL_KEY); } catch (x) { /* 忽略 */ } }
-    });
+    $("#hl-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
+    fillBirth(readBirth());
+  }
+  // 生辰記憶：河洛理數、紫微斗數兩張表單共用同一筆（o = null 表示忘記）
+  function readBirth() { try { return JSON.parse(localStorage.getItem(HL_KEY) || "null"); } catch (e) { return null; } }
+  function keepBirth(o) {
     try {
-      var s = JSON.parse(localStorage.getItem(HL_KEY) || "null");
-      if (s) {
-        $("#hl-date").value = s.d; $("#hl-time").value = s.t; $("#hl-latezi").checked = s.z !== false; $("#hl-remember").checked = true;
-        var r = $('input[name="hl-sex"][value="' + (s.s === "f" ? "f" : "m") + '"]'); if (r) r.checked = true;
-      }
-    } catch (e) { /* 忽略壞掉的資料 */ }
+      if (o) { var old = readBirth() || {}; if (!o.m && old.m) o.m = old.m; localStorage.setItem(HL_KEY, JSON.stringify(o)); }
+      else localStorage.removeItem(HL_KEY);
+    } catch (e) { /* 無法存取時略過 */ }
+    if (o) fillBirth(o); else $$("#hl-remember, #zw-remember").forEach(function (x) { x.checked = false; });
+  }
+  function fillBirth(o) {
+    if (!o || !o.d) return;
+    ["hl", "zw"].forEach(function (k) {
+      $("#" + k + "-date").value = o.d; $("#" + k + "-time").value = o.t; $("#" + k + "-latezi").checked = o.z !== false; $("#" + k + "-remember").checked = true;
+      var r = $('input[name="' + k + '-sex"][value="' + (o.s === "f" ? "f" : "m") + '"]'); if (r) r.checked = true;
+    });
+    var md = $('input[name="zw-mode"][value="' + (o.m === "common" ? "common" : "book") + '"]'); if (md) md.checked = true;
+  }
+
+  // ---------- 紫微斗數 ----------
+  var zw = { ch: null, sel: 0, year: 0, note: "" };
+  var ZW_ORDER = [5, 6, 7, 8, 4, 9, 3, 10, 2, 1, 0, 11];   // 畫面由左上到右下：巳午未申、辰酉、卯戌、寅丑子亥
+  function zwStarName(n) { return n === "天空" && zw.ch.mode === "common" ? "地空" : n; }
+  function zwName(p) { return p.name + (p.name === "命宮" ? "" : "宮"); }
+  function zwStar(x, cls) {
+    return '<span class="zw-star ' + cls + '">' + esc(zwStarName(x.name)) + (x.bright ? '<small>' + esc(x.bright.split("、")[0].charAt(0)) + "</small>" : "") + (x.hua ? '<i class="zw-hua h-' + "祿權科忌".indexOf(x.hua) + '">' + x.hua + "</i>" : "") + "</span>";
+  }
+  function zwCell(i, ln) {
+    var ch = zw.ch, p = ch.palaces[i], tags = [], rel = (i - zw.sel + 12) % 12;
+    if (ln.daxian && ln.daxian.palace.idx === i) tags.push(ln.daxian.child ? "童限" : "大限");
+    if (ln.xiaoxian === i) tags.push("小限");
+    if (ln.taisui === i) tags.push("流年");
+    return '<button type="button" class="zw-cell' + (rel === 0 ? " sel" : rel === 4 || rel === 8 || rel === 6 ? " tri" : "") + '" data-zw="' + i + '" aria-pressed="' + (rel === 0) + '" style="grid-area:c' + i + '">' +
+      '<span class="zw-stars">' + p.main.map(function (x) { return zwStar(x, "m"); }).join("") + p.aux.map(function (x) { return zwStar(x, "a"); }).join("") + "</span>" +
+      '<span class="zw-tags">' + tags.map(function (t) { return "<b>" + t + "</b>"; }).join("") + "</span>" +
+      '<span class="zw-foot"><span class="zw-pn">' + esc(p.name) + (p.isShen ? "<em>身</em>" : "") + "</span><span>" + p.stem + p.branch + "</span><span>" + p.daxian.from + "–" + p.daxian.to + "</span></span></button>";
+  }
+  function zwDetail() {
+    var ch = zw.ch, p = ch.palaces[zw.sel], D = window.ZiweiData, opp = ch.palaces[(zw.sel + 6) % 12];
+    function line(x) {
+      var d = D.star[x.name];
+      return "<li><b>" + esc(zwStarName(x.name)) + "</b>" + (x.bright ? "（" + esc(x.bright) + "）" : "") + (x.hua ? '<span class="zw-hua h-' + "祿權科忌".indexOf(x.hua) + '">化' + x.hua + "</span>" : "") +
+        (d ? "　" + esc(d[1]) + '<span class="muted">（' + esc(d[0]) + "）</span>" : "") + (x.hua ? "<br>化" + x.hua + "：" + esc(D.hua[x.hua]) : "") + "</li>";
+    }
+    var names = function (a) { return a.map(function (x) { return zwStarName(x.name) + (x.hua ? "化" + x.hua : ""); }).join("、") || "無"; };
+    var tri = [4, 8, 6].map(function (k) { var q = ch.palaces[(zw.sel + k) % 12]; return "<li>" + (k === 6 ? "對宮 " : "三合 ") + "<b>" + zwName(q) + "</b>（" + q.branch + "）：" + esc(names(q.main)) + "</li>"; }).join("");
+    return "<h3>" + zwName(p) + "（" + p.stem + p.branch + "）" + (p.isShen ? "・身宮在此" : "") + "</h3><p>" + esc(D.palace[p.name]) + "</p>" +
+      (p.main.length ? "<ul>" + p.main.map(line).join("") + "</ul>" : "<p>這一宮沒有主星，通常借對宮（" + zwName(opp) + "）的主星來看：" + esc(names(opp.main)) + "。</p>") +
+      (p.aux.length ? "<ul>" + p.aux.map(line).join("") + "</ul>" : "") +
+      "<h4>三方四正（要一起看的三個宮）</h4><ul>" + tri + "</ul>" +
+      '<p class="muted">大限 ' + p.daxian.from + "–" + p.daxian.to + " 歲・長生十二神：" + p.changsheng + "・博士十二神：" + p.boshi + (p.minor.length ? "・雜曜：" + p.minor.join("、") : "") + (p.voids.length ? "・" + p.voids.join("、") : "") + "</p>";
+  }
+  function zwYearInfo(ln) {
+    var ch = zw.ch, B = window.Ziwei.BR, nm = function (i) { return zwName(ch.palaces[i]) + "（" + B[i] + "）"; }, s = ln.stars;
+    return "<ul><li>" + (ln.daxian ? (ln.daxian.child ? "童限" : "大限") + "在<b>" + nm(ln.daxian.palace.idx) + "</b>" + (ln.daxian.child ? "，還沒進入第一個大限" : "，管 " + ln.daxian.palace.daxian.from + "–" + ln.daxian.palace.daxian.to + " 歲") : "已超過盤上所排的大限") + "。</li>" +
+      "<li>小限在<b>" + nm(ln.xiaoxian) + "</b>；流年太歲在<b>" + nm(ln.taisui) + "</b>。</li>" +
+      "<li>流年斗君在" + nm(ln.doujun) + "，即這一年正月所在的宮，以後每月順推一宮。</li>" +
+      '<li class="muted">流年諸星：' + Object.keys(s).map(function (k) { return k + B[s[k]]; }).join("、") + "。</li></ul>";
+  }
+  function zwDraw() {
+    var ch = zw.ch, ln = window.Ziwei.liunian(ch, zw.year, ch.lunar.year), l = ch.lunar;
+    var center = '<div class="zw-center"><b>' + (ch.yang ? "陽" : "陰") + (ch.male ? "男" : "女") + "・" + ch.juName + "</b><span>農曆 " + l.stem + l.branch + " 年<br>" + (l.leap ? "閏" : "") + l.month + " 月 " + l.day + " 日 " + window.Ziwei.BR[l.hour] + "時</span><span>命主 " + ch.mingZhu + "<br>身主 " + ch.shenZhu + "</span><span>" + ln.year + "・" + ln.age + " 歲</span></div>";
+    $("#zw-grid").innerHTML = ZW_ORDER.map(function (i) { return zwCell(i, ln); }).join("") + center;
+    $("#zw-detail").innerHTML = zwDetail();
+    $("#zw-yearbox").innerHTML = zwYearInfo(ln);
+  }
+  function renderZw() {
+    var ch = zw.ch, l = ch.lunar, now = window.Ziwei.lunarOf(new Date(), false).year, last = ch.ju + 119, opts = "", common = ch.mode === "common";
+    zw.year = Math.min(Math.max(now, l.year), l.year + last - 1);
+    zw.sel = ch.ming;
+    for (var a = 1; a <= last; a++) opts += '<option value="' + (l.year + a - 1) + '"' + (l.year + a - 1 === zw.year ? " selected" : "") + ">" + (l.year + a - 1) + "（" + a + " 歲）</option>";
+    var mm = ch.palaces[ch.ming].main.map(function (x) { return x.name; }).join("、");
+    $("#zw-result").innerHTML = '<section class="card conclusion" aria-labelledby="zw-title"><h2 id="zw-title" class="big" tabindex="-1">' + (mm ? "命宮 " + mm : "命無主星") + "</h2>" +
+      '<p class="sub2">' + ch.juName + "・" + (common ? "通行排法" : "照《紫微斗數全書》排法") + "</p>" + (zw.note ? '<p class="muted">' + esc(zw.note) + "</p>" : "") +
+      '<div id="zw-grid" class="zw-grid" role="group" aria-label="十二宮命盤，點選宮位看說明"></div>' +
+      '<p class="muted">點一個宮位看說明；同色淡底的是它的三方四正。星名旁的小字是強弱，圓框是四化（祿、權、科、忌），宮名下的數字是大限的虛歲。</p>' +
+      '<div id="zw-detail" aria-live="polite"></div></section>' +
+      lqSect("看某一年", "大限、小限、流年", '<label class="field">年份（農曆年） <select id="zw-year">' + opts + '</select></label><div id="zw-yearbox" aria-live="polite"></div><p class="muted">一年從農曆正月初一起算，和河洛理數用立春不同。換年份時，上面命盤的「大限、小限、流年」標記會跟著移動。</p>', true) +
+      lqSect("怎麼算出來的", "安命、定局、起紫微",
+        "<ul><li>生月" + (ch.leapShift ? "是閏" + l.month + "月，作" + ch.monthUsed + "月算" : "為" + ch.monthUsed + "月") + "，生時為" + window.Ziwei.BR[l.hour] + "時：命宮在" + window.Ziwei.BR[ch.ming] + "，身宮在" + window.Ziwei.BR[ch.shen] + "。</li>" +
+        "<li>命宮干支" + ch.palaces[ch.ming].stem + ch.palaces[ch.ming].branch + "，納音" + ch.nayin + "，為" + ch.juName + "；" + l.day + "日生，紫微在" + window.Ziwei.BR[ch.pos["紫微"]] + "。</li>" +
+        "<li>" + l.stem + "年四化：" + ch.sihua.map(function (s, i) { return s + "化" + window.Ziwei.HUA[i]; }).join("、") + "。</li></ul>" +
+        '<p class="muted">兩種排法差在四處：大限從命宮的下一宮起（照書）或從命宮起（通行）；火星、鈴星只看生年（照書）或再加生時（通行）；壬年化科為天府（照書）或左輔（通行）；閏月一律算下個月（照書）或以十五日為界（通行）。和其他軟體比對時，請選「通行排法」。</p>' +
+        '<p class="muted">庚年的化科、化忌各派不同，本程式照書中口訣：天同化科、太陰化忌。' + esc(window.ZiweiData.bright) + "書中廟旺圖沒有列的星，就不標強弱。</p>") +
+      '<p class="muted">星曜與宮位的說明是本程式寫的基本介紹，不是對個人的論斷。紫微斗數是傳統命理，僅供認識與娛樂，請勿據以決定健康、婚姻、財務等事。</p>';
+    zwDraw();
+    $("#zw-year").addEventListener("change", function (e) { zw.year = +e.target.value; zwDraw(); });
+    $("#zw-grid").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-zw]"); if (!b) return;
+      zw.sel = +b.getAttribute("data-zw"); zwDraw();
+      var n = $('#zw-grid [data-zw="' + zw.sel + '"]'); if (n) n.focus({ preventScroll: true });
+    });
+    $("#zw-title").focus({ preventScroll: true });
+    try { $("#zw-result").scrollIntoView({ block: "start", behavior: "auto" }); } catch (err) { /* 忽略 */ }
+    announce("紫微斗數：" + $("#zw-title").textContent + "，" + ch.juName);
+  }
+  function doZw() {
+    var H = window.Heluo, err = $("#zw-err"), d = $("#zw-date").value, t = $("#zw-time").value, sx = $('input[name="zw-sex"]:checked');
+    err.hidden = true;
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d), n = /^(\d\d):(\d\d)/.exec(t);
+    if (!m || !n || !sx) { err.textContent = "請填出生日期、時間，並選擇性別。"; err.hidden = false; return; }
+    var when = H.wallToDate(+m[1], +m[2], +m[3], +n[1], +n[2]);
+    if (when > new Date()) { err.textContent = "出生時間不能晚於現在。"; err.hidden = false; return; }
+    var late = $("#zw-latezi").checked, mode = $('input[name="zw-mode"]:checked').value, q = H.parts8(when);
+    keepBirth($("#zw-remember").checked ? { d: d, t: t, s: sx.value, z: late, m: mode } : null);
+    zw.note = q.hour !== +n[1] ? "出生當時臺灣的鐘面時間比標準時快一小時，已換算為 " + pad2(q.hour) + ":" + pad2(q.minute) + " 排盤。" : "";
+    zw.ch = window.Ziwei.fromDate(when, sx.value === "m", { lateZiNextDay: late, mode: mode });
+    renderZw();
+  }
+  function initZw() {
+    $("#btn-ziwei").addEventListener("click", function () { navigate("ziwei"); });
+    $("#zw-form").addEventListener("submit", function (e) { e.preventDefault(); doZw(); });
+    $("#zw-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
+    $$('input[name="zw-mode"]').forEach(function (r) { r.addEventListener("change", function () { if (zw.ch) doZw(); }); });
   }
 
   // ---------- 起卦流程 ----------
@@ -1021,11 +1124,11 @@
   // ---------- 事件綁定 ----------
   // ---------- 分頁（一次只顯示一頁；用網址 # 記錄，瀏覽器的返回鍵可用）----------
   var refreshVersion = null;   // 由 initPwa 設定：重新讀取「目前版本」
-  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "prefs", "account"];
+  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "prefs", "account"];
   var currentView = "home";
-  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
+  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
   function routeFromHash() {
-    var m = /^#\/(history|xiang|lingqi|heluo|prefs|account)$/.exec(location.hash);
+    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|prefs|account)$/.exec(location.hash);
     if (m) return m[1];
     if (location.hash === "" || location.hash === "#/") return "home";
     return null;   // 未知 hash（跳到內容連結 #main、Supabase 登入回傳等）：不改變目前頁面
@@ -1129,6 +1232,7 @@
     $("#btn-history").addEventListener("click", function () { navigate("history"); });
     initLq();
     initHl();
+    initZw();
     $("#history-list").addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
       var o = b.getAttribute("data-open"), d = b.getAttribute("data-del");

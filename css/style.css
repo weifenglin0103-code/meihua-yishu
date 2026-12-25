@@ -264,4 +264,26 @@ ul.advice li { margin: 4px 0; }
 .hl-table tr.cur { background: var(--soft); font-weight: 700; }
 .hl-src > summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--accent); }
 .warnbox { margin: var(--s2) 0; padding: var(--s2) var(--s3); border: 1px solid var(--warn); border-radius: 8px; color: var(--warn); font-size: var(--fs-sm); }
-#hl-form p label { flex-direction: row; align-items: center; gap: var(--s2); min-height: var(--tap); color: var(--ink); }
+#hl-form p label, #zw-form p label { flex-direction: row; align-items: center; gap: var(--s2); min-height: var(--tap); color: var(--ink); }
+
+/* 紫微斗數命盤 */
+.zw-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(118px, auto); gap: 3px; margin: var(--s3) calc(var(--card-pad) * -.6);
+  grid-template-areas: "c5 c6 c7 c8" "c4 ctr ctr c9" "c3 ctr ctr c10" "c2 c1 c0 c11"; }
+.zw-cell { display: flex; flex-direction: column; justify-content: space-between; gap: 2px; min-width: 0; padding: 5px 4px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--card); color: var(--ink); text-align: left; font-size: .8125rem; line-height: 1.35; font-weight: 400; }
+.zw-cell.tri { background: var(--soft); border-style: dashed; border-color: var(--accent); }
+.zw-grid button.zw-cell.sel, .zw-grid button.zw-cell.sel:hover { border: 2px solid var(--accent); padding: 4px 3px; background: var(--card); color: var(--ink); box-shadow: 0 0 0 2px var(--accent); z-index: 1; }
+.zw-stars { display: flex; flex-wrap: wrap; gap: 0 5px; }
+.zw-star { white-space: nowrap; }
+.zw-star.m { flex-basis: 100%; font-weight: 700; font-size: .9375rem; }
+.zw-star.a { color: var(--muted); }
+.zw-star small { font-size: .6875rem; font-weight: 400; color: var(--muted); margin-left: 1px; }
+.zw-hua { display: inline-block; font-style: normal; font-size: .6875rem; line-height: 1.25; padding: 0 2px; margin-left: 2px; border: 1px solid currentColor; border-radius: 4px; font-weight: 700; }
+.h-0 { color: var(--good); } .h-1 { color: var(--warn); } .h-2 { color: var(--ink); } .h-3 { color: var(--bad); }
+.zw-tags { display: flex; flex-wrap: wrap; gap: 2px; }
+.zw-tags b { font-size: .6875rem; line-height: 1.3; padding: 0 3px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); }
+.zw-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 4px; font-size: .75rem; color: var(--muted); }
+.zw-pn { flex-basis: 100%; font-weight: 700; color: var(--accent); font-size: .8125rem; }
+.zw-pn em { font-style: normal; font-size: .6875rem; margin-left: 3px; padding: 0 3px; border-radius: 4px; border: 1px solid currentColor; }
+.zw-center { grid-area: ctr; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; font-size: var(--fs-sm); line-height: 1.5; }
+#zw-detail li { margin-bottom: 6px; }
+#zw-detail ul, #zw-yearbox ul { padding-left: 1.3em; }

@@ -44,6 +44,7 @@
       <button type="button" id="btn-xiang" data-view="xiang">類象查詢</button>
       <button type="button" id="btn-lingqi" data-view="lingqi">靈棋占</button>
       <button type="button" id="btn-heluo" data-view="heluo">河洛理數</button>
+      <button type="button" id="btn-ziwei" data-view="ziwei">紫微斗數</button>
       <button type="button" id="btn-prefs" data-view="prefs">設定</button>
       <button type="button" id="btn-account" data-view="account" hidden>帳號</button>
       <button type="button" id="btn-install" hidden>📲 安裝到手機</button>
@@ -101,11 +102,40 @@
           <p><label><input type="checkbox" id="hl-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
-        <p><label><input type="checkbox" id="hl-remember"> 記住生辰（只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label><input type="checkbox" id="hl-remember"> 記住生辰（與紫微斗數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
         <button type="submit" class="primary" id="hl-go">排河洛命卦</button>
         <p class="error" id="hl-err" role="alert" hidden></p>
       </form>
       <div id="hl-result"></div>
+    </section>
+
+    <section class="card view" id="view-ziwei" hidden>
+      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <h2>紫微斗數</h2>
+      <p class="muted">以農曆出生的年、月、日、時，把星曜排進十二宮，看性格、際遇與各階段的運。填西曆即可，程式會換成農曆。</p>
+      <form id="zw-form">
+        <div class="row">
+          <label class="field">出生日期（西曆）<input type="date" id="zw-date" min="1900-01-01" max="2099-12-31" required></label>
+          <label class="field">出生時間<input type="time" id="zw-time" required></label>
+        </div>
+        <fieldset class="hl-sex"><legend>性別（大限、小限的方向依性別不同）</legend>
+          <label><input type="radio" name="zw-sex" value="m" required> 男</label>
+          <label><input type="radio" name="zw-sex" value="f"> 女</label>
+        </fieldset>
+        <details class="lq-manual">
+          <summary>其他選項</summary>
+          <p><label><input type="checkbox" id="zw-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
+          <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
+        </details>
+        <fieldset class="hl-sex"><legend>排法</legend>
+          <label><input type="radio" name="zw-mode" value="book" checked> 照《紫微斗數全書》</label>
+          <label><input type="radio" name="zw-mode" value="common"> 通行排法（多數軟體）</label>
+        </fieldset>
+        <p><label><input type="checkbox" id="zw-remember"> 記住生辰（與河洛理數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <button type="submit" class="primary" id="zw-go">排紫微命盤</button>
+        <p class="error" id="zw-err" role="alert" hidden></p>
+      </form>
+      <div id="zw-result"></div>
     </section>
 
     <section class="card view" id="view-prefs" hidden>
@@ -217,7 +247,7 @@
     </details>
     <p>發現錯字或內容有誤？<a href="https://github.com/weifenglin0103-code/meihua-yishu/issues/new" target="_blank" rel="noopener">回報錯誤（GitHub）</a></p>
     <p>斷語為依原書體用、旺衰規則所做的簡化推算，僅供娛樂與自我反思，不構成任何決策建議。</p>
-    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）；靈棋占：《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）；河洛理數：《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）。</p>
+    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）；靈棋占：《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）；河洛理數：《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）；紫微斗數：《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）。</p>
     <p>白話說明為本程式撰寫的意譯（含 AI 協助），已對照周振甫《周易譯注》校訂；《周易》各家解釋分歧，歧異處附「另有一說」。僅幫助理解大意，並非學術注解；原文請以上方文言為準。</p>
   </footer>
 
@@ -236,6 +266,8 @@
   <script src="js/core.js"></script>
   <script src="js/lingqi.js"></script>
   <script src="js/heluo.js"></script>
+  <script src="js/ziwei.js"></script>
+  <script src="js/data-ziwei.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
