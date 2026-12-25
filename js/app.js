@@ -1218,7 +1218,7 @@
   // 問題裡有求助的訊號時：不占卦，給求助電話
   function showHelp(box) {
     box.innerHTML = '<section class="card conclusion" aria-labelledby="help-title"><h2 id="help-title" class="big" tabindex="-1">這件事，先找人說說話</h2><p>你現在可能很難受。這不是一卦能回答的事，也不需要一個人撐著。下面的電話在臺灣都可以打，會有人聽你說：</p>' +
-      '<ul class="help"><li><a href="tel:1925">1925</a>　安心專線（24 小時）</li><li><a href="tel:1995">1995</a>　生命線</li><li><a href="tel:1980">1980</a>　張老師</li></ul><p>如果有立即的危險，請打 <a href="tel:119">119</a> 或 <a href="tel:110">110</a>，或請身邊的人陪你去急診。</p><p class="muted">這一次沒有起卦，也沒有留下紀錄。</p></section>';
+      '<ul class="help"><li><a href="tel:1925">1925</a>　安心專線（24 小時）</li><li><a href="tel:1995">1995</a>　生命線（24 小時）</li><li><a href="tel:1980">1980</a>　張老師（週一到週六 9:00–12:00、14:00–17:00、18:00–21:30；週日到 17:00）</li></ul><p class="muted">深夜請先打 1925 或 1995；忙線時可以換另一支再打。</p><p>如果有立即的危險，請打 <a href="tel:119">119</a> 或 <a href="tel:110">110</a>，或請身邊的人陪你去急診。</p><p class="muted">這一次沒有起卦，也沒有留下紀錄。</p></section>';
     box.scrollIntoView({ block: "start" }); $("#help-title").focus({ preventScroll: true });
   }
 
