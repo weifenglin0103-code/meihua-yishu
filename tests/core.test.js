@@ -366,3 +366,37 @@ test("白話校對：另有一說資料完整、索引有效，且校訂結果�
   assert.ok(C.plainHex(6).altGuaci.includes("俘虜"));
   assert.equal(C.plainHex(1).altGuaci, "");                  // 沒有爭議的不憑空加
 });
+
+test("字占：一到十字都能起卦，分法與書頁 17–20 一致", () => {
+  const Z = require("../js/data-zi.js"), X = require("../js/data-zi-extra.js");
+  const S = ["福", "平安", "買房子", "求職順利", "換工作好嗎", "他會喜歡我嗎", "我們會在一起嗎", "今年適合結婚了嗎", "老闆會幫我加薪水嗎", "你覺得她會回來找我嗎"];
+  const UP = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5];                       // 書中寫明的上卦字數（一字另計）
+  const e = (n, m) => n % m || m, add = a => a.reduce((x, y) => x + y, 0);
+  S.forEach((s, k) => {
+    const ch = C.hanChars(s), n = ch.length, kind = C.charMethodFor(n), v = C.charLookup(ch, Z, X); assert.equal(n, k + 1);
+    let r, a, b;
+    if (n === 1) { a = v[0].left; b = v[0].right; assert.equal(a + b, v[0].strokes); r = C.fromOneChar(ch[0], a, b); }
+    else {
+      const x = v.map(i => n <= 3 ? i.strokes : i.tone); assert.ok(x.every(i => i > 0), s);
+      if (n > 3) assert.ok(x.every(i => i <= 4));
+      a = add(x.slice(0, UP[k])); b = add(x.slice(UP[k])); r = n <= 3 ? C.fromCharStrokes(ch, x) : C.fromCharTones(ch, x);
+      assert.equal(kind, n <= 3 ? "stroke" : "tone");
+    }
+    assert.deepEqual([r.upper, r.lower, r.dong], [e(a, 8), e(b, 8), e(a + b, 6)], s);
+    assert.equal(r.input.text, s); assert.equal(r.steps.length, 3); assert.match(C.charBook(n)[0], new RegExp("^" + "一二三四五六七八九十"[k] + "字"));
+  });
+  assert.match(C.charBook(77)[0], /^十一字以上/);
+  const one = C.fromOneChar("一", 0, 1); assert.deepEqual([one.upper, one.lower, one.dong], [8, 1, 1]); assert.throws(() => C.fromOneChar("x", 0, 0));
+});
+test("字占補充表：左右筆畫、常用聲調、訂正", () => {
+  const Z = require("../js/data-zi.js"), X = require("../js/data-zi-extra.js"), q = s => C.charLookup(Array.from(s), Z, X);
+  const LR = { 明: [4, 4], 好: [3, 3], 海: [4, 7], 錢: [8, 8], 財: [7, 3], 情: [4, 8], 郎: [6, 7], 謝: [7, 10], 道: [7, 9], 陳: [8, 8], 林: [4, 4], 你: [2, 5], 嗎: [3, 10] };
+  Object.keys(LR).forEach(c => { const x = q(c)[0]; assert.deepEqual([x.left, x.right], LR[c], c); });
+  const TN = { 你: 2, 她: 1, 嗎: 1, 找: 2, 哪: 2, 作: 4, 不: 4, 好: 2, 去: 3, 上: 3, 錢: 1, 人: 1, 月: 4, 五: 2 };
+  Object.keys(TN).forEach(c => assert.equal(q(c)[0].tone, TN[c], c));
+  assert.ok(q("你")[0].guess && !q("好")[0].guess);
+  const ST = { 姜: 9, 范: 11, 松: 8, 岳: 8, 云: 4, 服: 8, 花: 10, 萬: 15 }; Object.keys(ST).forEach(c => assert.equal(q(c)[0].strokes, ST[c], c));
+  const all = Object.values(X.left).join(""); assert.equal(new Set(all).size, Array.from(all).length, "同一字不可重複");
+  Array.from(all).forEach(c => { const x = q(c)[0]; assert.ok(x.left >= 0 && x.right >= 0 && x.left + x.right === x.strokes && x.strokes > 0, c); });
+  assert.deepEqual(C.charLookup(["福"])[0], { ch: "福", strokes: 0, left: null, right: null, cand: "", tone: 0, guess: false });   // 字表載不到
+});

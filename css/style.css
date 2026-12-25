@@ -455,3 +455,15 @@ button.hexcard[aria-pressed="true"] { background: var(--card); color: var(--ink)
 .askfirst .row { margin-top: var(--s4); }
 #ans-plain { display: block; margin-top: var(--s2); }
 .lq-ill { margin: var(--s3) 0; }
+
+/* 字占：上下卦各用哪些字 */
+.zi-head { margin: var(--s3) 0 var(--s2); }
+.zi-halves { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.zi-half { border: 1px solid var(--line); border-radius: var(--r-m); padding: var(--s2) var(--s3); min-width: 0; }
+.zi-half .lab { color: var(--muted); font-size: var(--fs-sm); }
+.zi-cs { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin: var(--s1) 0; }
+.zi-c { display: inline-flex; flex-direction: column; align-items: center; }
+.zi-c b { font-family: var(--serif); font-size: var(--fs-h2); font-weight: 600; line-height: 1.3; }
+.zi-c i { font-style: normal; font-size: var(--fs-cap); color: var(--muted); }
+fieldset.tone-row { border-width: 0 0 1px; margin: 0; }
+fieldset.tone-row legend { float: left; padding: 0; }

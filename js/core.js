@@ -323,11 +323,12 @@
   function sum(a) { return a.reduce(function (x, y) { return x + y; }, 0); }
 
   function charResult(kind, upper, lower, dong, input, steps) {
-    return { method: "char", upper: upper, lower: lower, dong: dong, input: Object.assign({ kind: kind }, input), steps: steps };
+    return { method: "char", upper: upper, lower: lower, dong: dong, input: Object.assign({ kind: kind, text: input.chars.join("") }, input), steps: steps };
   }
 
   // 一字：左半筆畫為陽畫取上卦，右半為陰畫取下卦，全畫除六取動爻（p.17）
   function fromOneChar(ch, left, right) {
+    if (left + right < 1) throw new Error("筆畫不能都是 0");
     var upper = mod8(left), lower = mod8(right), dong = mod6(left + right);
     return charResult("single", upper, lower, dong, { chars: [ch], left: left, right: right }, [
       "「" + ch + "」左半 " + left + " 畫 ÷ 8 餘 " + (left % 8) + " → 上卦 " + T[upper].name,
@@ -356,6 +357,21 @@
       "上卦（前 " + upLen + " 字）：" + show(0, upLen) + " ＝ " + u + " ÷ 8 餘 " + (u % 8) + " → " + T[upper].name,
       "下卦（後 " + (n - upLen) + " 字）：" + show(upLen, n) + " ＝ " + l + " ÷ 8 餘 " + (l % 8) + " → " + T[lower].name,
       "聲調總數 " + total + " ÷ 6 餘 " + (total % 6) + " → 動爻 第 " + dong + " 爻"]);
+  }
+
+  // 書中各字數的取象（p.17–21）；n > 10 用最後一條
+  var CHAR_BOOK = [["一字為太極未判，以左為陽畫，右為陰畫", 17], ["二字為兩儀平分，以一字為上卦，以一字為下卦", 17], ["三字為三才，以一字為上卦，二字為下卦", 18], ["四字為四象，平分上下為卦", 18],
+    ["五字為五行，以二字為上卦，三字為下卦", 19], ["六字為六爻之象，平分上下為卦", 19], ["七字為數齊七政，以三字為上卦，四字為下卦", 19], ["八字為八卦定位，平分上下為卦", 20],
+    ["九字為九疇之義，以四字為上卦，五字為下卦", 20], ["十字為成數，平分上下為卦", 20], ["十一字以上，不用平仄聲音調之，止用字數", 21]];
+  function charBook(n) { return CHAR_BOOK[Math.min(n, 11) - 1]; }
+  // 查字表，帶入每個字的數。ZD＝data-zi.js、ZX＝data-zi-extra.js（都可以沒有）。查不到的填 0，由使用者自己填
+  function charLookup(chars, ZD, ZX) {
+    ZD = ZD || { strokes: {}, tones: {} }; ZX = ZX || { fix: {}, total: {}, left: {}, tone: {} };
+    function find(o, c) { for (var k in o) if (o[k].indexOf(c) >= 0) return +k; return -1; }
+    return chars.map(function (c) {
+      var st = ZX.fix[c] || ZD.strokes[c] || ZX.total[c] || 0, L = find(ZX.left, c), cand = ZD.tones[c] || "", t = find(ZX.tone, c);
+      return { ch: c, strokes: st, left: st && L >= 0 ? L : null, right: st && L >= 0 ? st - L : null, cand: cand, tone: t > 0 ? t : cand ? +cand[0] : 0, guess: !cand && t > 0 };
+    });
   }
 
   // 十一字以上：只數字數；偶數對半，奇數則上卦少一字；字數除六取動爻（p.21，範例 77 字 → 坎上艮下、五爻動）
@@ -557,7 +573,7 @@
     dayGanzhi: dayGanzhi, analyzeYing: analyzeYing, combineInnerOuter: combineInnerOuter,
     plainHex: plainHex, plainReading: plainReading,
     LADDER: LADDER, levelTone: levelTone, levelSymbol: levelSymbol, combineOverall: combineOverall, summarize: summarize,
-    hanChars: hanChars, charMethodFor: charMethodFor, fromOneChar: fromOneChar, fromCharStrokes: fromCharStrokes,
+    hanChars: hanChars, charMethodFor: charMethodFor, fromOneChar: fromOneChar, charBook: charBook, charLookup: charLookup, fromCharStrokes: fromCharStrokes,
     fromCharTones: fromCharTones, fromCharCount: fromCharCount
   };
 });

@@ -20,6 +20,16 @@
 > 但須符合下列條件：上述版權聲明及本許可聲明應包含於軟體的所有副本或重要部分之中。
 > 本軟體依「現狀」提供，不附任何明示或默示之擔保。（以上為意譯，具法律效力的是各專案內附的英文原文。）
 
+## hanzi-writer-data（一字占的左右筆畫）
+- 版本 2.0.1　https://www.npmjs.com/package/hanzi-writer-data
+- 源自 Make Me a Hanzi 與文鼎科技（Arphic Technology Co., Ltd., 1999）的字型，Arphic Public License。
+- `js/data-zi-extra.js` 只有由筆順位置計算出來的左半筆畫數，不含任何字形或筆順資料。
+
+## to-jyutping（常用聲調）
+- 版本 3.1.1　https://www.npmjs.com/package/to-jyutping
+- Copyright (c) CanCLID，BSD 2-Clause License
+- 只取每字常用粵語讀音對應的平上去入。
+
 ## 古文經典
 《周易》經傳原文、邵雍《梅花易數》原文為公有領域；本專案引用時的出處見 `js/data-zhouyi.js` 與 `js/data-meihua.js` 檔頭。
 邵雍《伊川擊壤集》原文為公有領域；文字與標點取自維基文庫「伊川擊壤集」（https://zh.wikisource.org/wiki/伊川擊壤集 ，內容以 CC BY-SA 4.0 釋出），經本專案對校修改，見 `js/data-shi.js`。

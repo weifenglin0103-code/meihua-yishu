@@ -81,12 +81,16 @@
   // ---------- 起卦方式 ----------
   // 預設「一鍵起卦」；其他方式收在「換一種起卦方式」裡
   var METHODS = [
-    ["random", "一鍵起卦"], ["number", "報數字"], ["char", "寫一個字"], ["time", "用時間"], ["object", "數東西／聲音"], ["manual", "自己指定卦"]
+    ["random", "一鍵起卦"], ["number", "報數字"], ["char", "寫 1～10 個字"], ["time", "用時間"], ["object", "數東西／聲音"], ["manual", "自己指定卦"]
   ];
   var METHOD_LABEL = {}; METHODS.forEach(function (m) { METHOD_LABEL[m[0]] = m[1]; });
-  METHOD_LABEL.lingqi = "靈棋經";
+  METHOD_LABEL.lingqi = "靈棋經"; METHOD_LABEL.char = "字占";
+  function methodText(d) {   // 字占寫出用了哪些字
+    var t = d.method === "char" && d.input && typeof d.input.text === "string" ? d.input.text : "", n = Array.from(t).length;
+    return !n ? METHOD_LABEL[d.method] || "" : n > 10 ? "字占：" + (d.input.count || n) + " 個字" : ziName(n) + "「" + t + "」";
+  }
   var HINT = {
-    random: "靜下來，把問題在心裡默念一次，再按「開始起卦」。", number: "心裡先想著問題，再把浮現的三個數字填進去。", char: "寫下和這件事有關的字，一個字或一句話都可以。",
+    random: "靜下來，把問題在心裡默念一次，再按「開始起卦」。", number: "心裡先想著問題，再把浮現的三個數字填進去。", char: "寫下和這件事有關的字，一個字到十個字都可以。",
     time: "用你問問題的這個時間來起卦。", object: "看到幾個東西、聽到幾聲，就填幾。", manual: "已經知道是哪一卦時用。"
   };
   var method = METHODS.some(function (m) { return m[0] === prefs.lastMethod; }) ? prefs.lastMethod : "random";
@@ -104,7 +108,7 @@
       return '<button type="button" role="tab" id="tab-' + m[0] + '" data-m="' + m[0] + '" aria-selected="' + sel +
         '" aria-controls="method-form" tabindex="' + (sel ? 0 : -1) + '">' + m[1] + "</button>";
     }).join("");
-    $("#method-now").textContent = method === "random" ? "換一種起卦方式（報數字、寫字、用時間…）" : "起卦方式：" + METHOD_LABEL[method];
+    $("#method-now").textContent = method === "random" ? "換一種起卦方式（寫 1～10 個字、報數字、用時間…）" : "起卦方式：" + (method === "char" ? "寫 1～10 個字" : METHOD_LABEL[method]);
     $("#cast-hint").textContent = HINT[method];
     if (method !== "random") $("#method-box").open = true;   // 有欄位要填時一定展開
     $("#method-form").setAttribute("aria-labelledby", "tab-" + method);
@@ -149,11 +153,10 @@
         '<input id="obj-n" type="number" min="1" step="1" inputmode="numeric" placeholder="如 5"></label></div>' +
         '<p class="muted">所得數字為上卦，起卦當下的時辰數為下卦，兩數相加÷6 取動爻。（p.15）時間以現在的臺北時間為準。</p>';
     } else if (method === "char") {
-      h = '<label>起卦用字（例如來問的人寫下的字、名字、或一句話；只取漢字）' +
-        '<textarea id="zi-text" rows="2" maxlength="600" placeholder="例如：求職順利"></textarea></label>' +
-        '<div class="row"><button type="button" id="zi-from-question">用上面的問題</button><span class="muted" id="zi-count"></span></div>' +
+      h = '<label>寫 1 到 10 個字<textarea id="zi-text" rows="2" maxlength="600" placeholder="例如：福、平安、求職順利"></textarea></label>' +
+        '<div class="row"><button type="button" id="zi-from-question">用上面的問題</button><span class="muted" id="zi-count" role="status"></span></div>' +
         '<div id="zi-detail"></div>' +
-        '<p class="muted">依《梅花易數》字占（p.15-22）：1 字拆左右畫；2–3 字數筆畫（康熙字典）；4–10 字改用古四聲（平上去入＝1–4）；11 字以上只數字數。</p>';
+        '<details class="lq-manual"><summary>書中怎麼用字起卦</summary><p class="muted">依《梅花易數》字占（書頁 15–21）：1 個字分左右筆畫；2、3 個字數筆畫；4 到 10 個字用古代的平、上、去、入，算作 1、2、3、4；11 個字以上只數有幾個字。前半是上卦、後半是下卦，字數是單數時上卦少一個字。</p></details>';
     } else if (method === "random") {
       h = '<p class="muted">程式會隨機取三個 1–999 的數，再依書中的數字起卦法排卦。</p>';
     } else {
@@ -218,62 +221,78 @@
   // ---------- 字占 ----------
   var ziState = { loaded: false, loading: false, failed: false };
   function ensureZi(cb) {
-    if (window.ZiData) { ziState.loaded = true; cb(); return; }
+    if (window.ZiData && (window.ZiExtra || ziState.half)) { ziState.loaded = true; cb(); return; }
     if (ziState.failed) { cb(); return; }
     if (ziState.loading) return;
     ziState.loading = true;
     var sc = document.createElement("script");
     sc.src = "js/data-zi.js";
-    sc.onload = function () { ziState.loaded = true; ziState.loading = false; cb(); };
+    sc.onload = function () {
+      loadScript("js/data-zi-extra.js", function (ok) { ziState.half = !ok; ziState.loaded = true; ziState.loading = false; cb(); });   // 補充字表載不到時仍可手動填
+    };
     sc.onerror = function () { ziState.failed = true; ziState.loading = false; cb(); };
     document.head.appendChild(sc);
   }
   var TONES = [[1, "平"], [2, "上"], [3, "去"], [4, "入"]];
 
+  // 字占：先列出每個字的數與上下卦怎麼分，數字不對再展開來改
   function renderCharDetail() {
-    var chars = C.hanChars($("#zi-text").value), n = chars.length, kind = C.charMethodFor(n), box = $("#zi-detail");
-    $("#zi-count").textContent = n ? "共 " + n + " 個漢字" : "";
-    if (kind === "none") { box.innerHTML = '<p class="muted">請輸入至少一個漢字。</p>'; return; }
-    var ZD = window.ZiData, note = "";
-    if (kind === "count") {
-      var up = Math.floor(n / 2);
-      box.innerHTML = '<p>11 字以上不看筆畫與聲調，只數字數：上卦取前 <strong>' + up + "</strong> 字，下卦取後 <strong>" + (n - up) + "</strong> 字。</p>";
-      return;
+    var chars = C.hanChars($("#zi-text").value), n = chars.length, kind = C.charMethodFor(n), box = $("#zi-detail"), old = $("#zi-fix"), wasOpen = old && old.open;
+    $("#zi-count").textContent = n ? "共 " + n + " 個字" + (n > 10 ? "（超過 10 個字，改成只數字數）" : "") : "";
+    if (kind === "none") { box.innerHTML = '<p class="muted">標點、數字和英文不算。</p>'; return; }
+    var bk = C.charBook(n), head = '<p class="zi-head"><b>' + ziName(n) + "</b>　" + bk[0] + '。<span class="muted">（書頁 ' + bk[1] + "）</span></p>";
+    if (kind === "count") { box.innerHTML = head + '<div id="zi-sum"></div>'; paintChar(); return; }
+    if (!ziState.loaded && !ziState.failed) { box.innerHTML = '<p class="muted">載入字表中…</p>'; ensureZi(renderCharDetail); return; }
+    var info = C.charLookup(chars, window.ZiData, window.ZiExtra), miss = false, body = "";
+    function numIn(attr, min, lab, v) {
+      var none = v === null || v < min; if (none) miss = true;
+      return "<label>" + lab + '<input ' + attr + ' type="number" min="' + min + '" step="1" inputmode="numeric" value="' + (none ? "" : v) + '"></label>';
     }
-    if (!ZD && !ziState.failed) { box.innerHTML = '<p class="muted">載入字表中…</p>'; ensureZi(renderCharDetail); return; }
-    if (ziState.failed) note = '<p class="warn">字表載入失敗，請手動輸入。</p>';
-    var rows = "";
     if (kind === "single") {
-      var ch = chars[0], tot = ZD && ZD.strokes[ch];
-      box.innerHTML = note + "<p>一字占：楷書把「" + esc(ch) + "」分成左右兩半，左半筆畫為陽畫取上卦，右半筆畫為陰畫取下卦。" +
-        (tot ? "（《康熙字典》全字 " + tot + " 畫，供拆分時核對。）" : "") + '</p><div class="grid2">' +
-        '<label>左半筆畫<input id="zi-left" type="number" min="1" step="1" inputmode="numeric"></label>' +
-        '<label>右半筆畫<input id="zi-right" type="number" min="1" step="1" inputmode="numeric"></label></div>';
-      return;
+      body = '<div class="grid2">' + numIn('id="zi-left"', 0, "左半筆畫", info[0].left) + numIn('id="zi-right"', 0, "右半筆畫", info[0].right) + "</div>" +
+        '<p class="muted">左右能分開的字（如「明」），左邊、右邊各數各的；分不開的字，看每一筆落在哪一邊，橫跨兩邊的，撇算左、橫捺點算右。書中只給了原則，這是本程式的分法，你可以照自己的看法改。</p>';
+    } else if (kind === "stroke") {
+      body = '<div class="grid3">' + info.map(function (x) { return numIn('class="zi-stroke"', 1, esc(x.ch), x.strokes); }).join("") + "</div>" +
+        '<p class="muted">用《康熙字典》的算法：氵算 4 畫、艹算 6 畫、辶算 7 畫，所以會和平常寫的筆畫不同。</p>';
+    } else {
+      var gs = info.filter(function (x) { return x.guess; }).map(function (x) { return esc(x.ch); });
+      body = info.map(function (x, i) {
+        if (!x.tone) miss = true;
+        return '<fieldset class="tone-row"><legend class="tone-char">' + esc(x.ch) + "</legend>" + TONES.map(function (t) {
+          return '<label class="inline tone"><input type="radio" name="zt' + i + '" value="' + t[0] + '"' + (t[0] === x.tone ? " checked" : "") + "> " + t[1] + (x.cand.length > 1 && x.cand.indexOf(String(t[0])) >= 0 ? "★" : "") + "</label>";
+        }).join("") + "</fieldset>";
+      }).join("") + '<p class="muted">★ 是這個字在古音裡的幾種讀法，已選常用的一種，可以依意思改。用的是古代四聲，和現在的國語不同（國語沒有入聲）。' +
+        (gs.length ? "「" + gs.join("、") + "」古韻書沒有收，用粵語讀音推算。" : "") + "</p>";
     }
-    if (kind === "stroke") {
-      rows = chars.map(function (c) {
-        var v = ZD && ZD.strokes[c];
-        return '<label>' + esc(c) + (v ? "" : ' <span class="warn">（查無，請填）</span>') + '<input class="zi-stroke" type="number" min="1" step="1" inputmode="numeric" value="' + (v || "") + '"></label>';
-      }).join("");
-      box.innerHTML = note + '<p>各字筆畫（自動帶入《康熙字典》筆畫，可修改）：</p><div class="grid3">' + rows + '</div>' +
-        '<p class="muted">康熙筆畫把「氵」算 4 畫、「艹」算 6 畫、「忄」算 4 畫等。簡化字或異體字的資料可能與正體不同，請自行核對。</p>';
-      return;
+    box.innerHTML = head + '<div id="zi-sum"></div>' + (ziState.failed ? '<p class="warn">字表載入失敗，請自己填。</p>' : miss ? '<p class="warn">有字查不到，請在下面填。</p>' : "") +
+      '<details id="zi-fix"' + (miss || wasOpen ? " open" : "") + "><summary>" + (kind === "tone" ? "聲調" : "筆畫") + "不對？自己改</summary>" + body + "</details>";
+    paintChar();
+  }
+  function ziName(n) { return n > 10 ? "十一字以上占" : "一二三四五六七八九十".charAt(n - 1) + "字占"; }
+  function ziNum(el) { var v = (el.value || "").trim(); return /^\d+$/.test(v) && +v >= +el.min ? +v : null; }
+  // 讀目前畫面上每個字的數；沒填的是 null
+  function ziVals(kind, chars) {
+    if (kind === "single") return [ziNum($("#zi-left")), ziNum($("#zi-right"))];
+    if (kind === "stroke") return $$(".zi-stroke").map(ziNum);
+    return chars.map(function (_, i) { var el = $('input[name="zt' + i + '"]:checked'); return el ? +el.value : null; });
+  }
+  function paintChar() {
+    var chars = C.hanChars($("#zi-text").value), n = chars.length, kind = C.charMethodFor(n), el = $("#zi-sum"); if (!el) return;
+    var up = Math.floor(n / 2) || 1, v = kind === "count" ? [] : ziVals(kind, chars), NM = { 1: "平", 2: "上", 3: "去", 4: "入" };
+    function chip(c, t) { return '<span class="zi-c">' + (c ? "<b>" + esc(c) + "</b>" : "") + "<i>" + t + "</i></span>"; }
+    function half(lab, a, b) {
+      var sum = 0, bad = false, cs = "";
+      if (kind === "count") { sum = b - a; cs = chip("", (b - a) + " 個字"); }
+      else if (kind === "single") { bad = v[a] === null; sum = v[a]; cs = chip(chars[0], (a ? "右半 " : "左半 ") + (bad ? "？" : sum) + " 畫"); }
+      else for (var i = a; i < b; i++) { if (v[i] === null) bad = true; sum += v[i]; cs += chip(chars[i], v[i] === null ? "？" : kind === "tone" ? NM[v[i]] + " " + v[i] : v[i] + " 畫"); }
+      return '<div class="zi-half"><span class="lab">' + lab + '</span><div class="zi-cs">' + cs + "</div><span>" + (bad ? "還沒填完" : "合 " + sum + "，得<b>" + T[sum % 8 || 8].name + "</b>") + "</span></div>";
     }
-    rows = chars.map(function (c, i) {
-      var cand = (ZD && ZD.tones[c]) || "", first = cand ? +cand[0] : 1;
-      var btns = TONES.map(function (t) {
-        var mark = cand.indexOf(String(t[0])) >= 0 ? "★" : "";
-        return '<label class="inline tone"><input type="radio" name="zt' + i + '" value="' + t[0] + '"' + (t[0] === first ? " checked" : "") + "> " + t[1] + mark + "</label>";
-      }).join("");
-      return '<div class="tone-row"><span class="tone-char">' + esc(c) + "</span>" + btns + (cand ? "" : ' <span class="warn">（查無，請自選）</span>') + "</div>";
-    }).join("");
-    box.innerHTML = note + '<p>各字古四聲（平上去入＝1–4）。★ 表示《廣韻》有此讀音；多音字預設第一個，請依語意改選：</p>' + rows +
-      '<p class="muted">書中用的是古四聲，與現代普通話聲調不同（普通話沒有入聲）。</p>';
+    el.innerHTML = '<div class="zi-halves">' + (kind === "single" ? half("上卦", 0, 1) + half("下卦", 1, 2) : half("上卦", 0, up) + half("下卦", up, n)) + "</div>";
   }
 
   function bindCharForm() {
     $("#zi-text").addEventListener("input", renderCharDetail);
+    $("#zi-detail").addEventListener("input", paintChar);
     $("#zi-from-question").addEventListener("click", function () { $("#zi-text").value = $("#question").value; renderCharDetail(); });
     renderCharDetail();
   }
@@ -282,20 +301,19 @@
     var chars = C.hanChars($("#zi-text").value), n = chars.length, kind = C.charMethodFor(n);
     if (kind === "none") { showError("請輸入至少一個漢字。", $("#zi-text")); return null; }
     if (kind === "count") return C.fromCharCount(chars);
-    var num = function (el) { var v = (el.value || "").trim(); return /^\d+$/.test(v) && +v >= 1 ? +v : null; };
+    if (!$("#zi-sum")) { showError("字表還在載入，請稍等一下再按。", $("#zi-text")); return null; }
+    var v = ziVals(kind, chars), bad = v.indexOf(null);
+    if (bad >= 0) {
+      $("#zi-fix").open = true;
+      showError(kind === "tone" ? "「" + chars[bad] + "」還沒選聲調。" : kind === "single" ? "請填左半和右半的筆畫（沒有就填 0）。" : "「" + chars[bad] + "」還沒填筆畫。",
+        kind === "tone" ? $('input[name="zt' + bad + '"]') : kind === "single" ? $(bad ? "#zi-right" : "#zi-left") : $$(".zi-stroke")[bad]);
+      return null;
+    }
     if (kind === "single") {
-      var l = num($("#zi-left")), r = num($("#zi-right"));
-      if (l === null || r === null) { showError("請填入左半與右半的筆畫（大於 0 的整數）。", [l === null ? $("#zi-left") : null, r === null ? $("#zi-right") : null]); return null; }
-      return C.fromOneChar(chars[0], l, r);
+      if (v[0] + v[1] < 1) { showError("左右筆畫不能都是 0。", $("#zi-left")); return null; }
+      return C.fromOneChar(chars[0], v[0], v[1]);
     }
-    if (kind === "stroke") {
-      var inputs = $$(".zi-stroke"), st = inputs.map(num);
-      if (st.some(function (x) { return x === null; })) { showError("每個字都要有筆畫（大於 0 的整數）。", inputs.filter(function (el, i) { return st[i] === null; })); return null; }
-      return C.fromCharStrokes(chars, st);
-    }
-    var tn = chars.map(function (_, i) { var el = $('input[name="zt' + i + '"]:checked'); return el ? +el.value : null; });
-    if (tn.some(function (x) { return x === null; })) { showError("每個字都要選一個聲調。", $('input[name="zt' + tn.indexOf(null) + '"]')); return null; }
-    return C.fromCharTones(chars, tn);
+    return kind === "stroke" ? C.fromCharStrokes(chars, v) : C.fromCharTones(chars, v);
   }
 
   // 錯誤訊息：顯示在固定的起卦列內；同時標示有問題的欄位（aria-invalid / aria-describedby）並把焦點移過去
@@ -536,7 +554,7 @@
       hexCard("過程", h.hu.lines, 0, h.num.hu, h.name.hu, an.mute ? "" : "hu") + hexCard("最後", h.bian.lines, 0, h.num.bian, h.name.bian, an.mute ? "" : "bian") + "</div>" +
       '<p id="hex-say" class="hexsay" aria-live="polite"></p><p class="muted">' + (an.mute ? "" : "點一個卦看它的意思。") + "卦象是卦名本來的主題，不是說一定會發生。</p>" +
       '<p class="muted meta basis">卦是照《梅花易數》的規則推算的；上面的白話、建議與「可以／先緩」的說法是本程式寫的。占卦不能預知未來，重要的決定請看實際情況。</p>' +
-      '<p class="muted meta">' + esc(METHOD_LABEL[res.divination.method] || "") + " · " + esc(fmtWhen(res.when)) + "</p></section>";
+      '<p class="muted meta">' + esc(methodText(res.divination)) + " · " + esc(fmtWhen(res.when)) + "</p></section>";
 
     // ---- 依據（可折疊）----
     if (show.plain) {
