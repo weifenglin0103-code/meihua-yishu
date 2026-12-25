@@ -37,18 +37,13 @@
     </div>
   </header>
 
+  <!-- 主選單：手機固定在畫面底部，寬螢幕在頂端；其他頁面都從「術數」進入 -->
   <nav class="topnav" aria-label="主選單">
     <div class="wrap navrow">
-      <button type="button" id="btn-home" data-view="home">起卦</button>
-      <button type="button" id="btn-history" data-view="history">歷史紀錄</button>
-      <button type="button" id="btn-xiang" data-view="xiang">類象查詢</button>
-      <button type="button" id="btn-lingqi" data-view="lingqi">靈棋占</button>
-      <button type="button" id="btn-heluo" data-view="heluo">河洛理數</button>
-      <button type="button" id="btn-ziwei" data-view="ziwei">紫微斗數</button>
-      <button type="button" id="btn-more" data-view="more">更多</button>
-      <button type="button" id="btn-prefs" data-view="prefs">設定</button>
-      <button type="button" id="btn-account" data-view="account" hidden>帳號</button>
-      <button type="button" id="btn-install" hidden>📲 安裝到手機</button>
+      <button type="button" id="btn-home" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h6.5M13.5 12H20M4 18h16"/></svg><span>起卦</span></button>
+      <button type="button" id="btn-more" data-view="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.500 5-1.900 8-1.500V5c-3-.4-6 0-8 1.500zM12 6.500V19"/></svg><span>術數</span></button>
+      <button type="button" id="btn-history" data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.200l3.300 2"/></svg><span>紀錄</span></button>
+      <button type="button" id="btn-prefs" data-view="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17.500 7H20M4 17h2.500M11 17h9"/><circle cx="15.200" cy="7" r="2.200"/><circle cx="8.700" cy="17" r="2.200"/></svg><span>設定</span></button>
     </div>
   </nav>
 
@@ -65,7 +60,7 @@
   <main class="wrap" id="main" tabindex="-1">
     <!-- 分頁：設定 -->
     <section class="card view" id="view-lingqi" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>靈棋經占</h2>
       <p class="muted">古法「十二棋」：十二顆棋，四顆寫「上」、四顆寫「中」、四顆寫「下」，擲出後只看字面朝上的，數各有幾顆，共 125 卦，直接看卦辭，不用推算體用。與梅花易數是不同的占法。</p>
       <label class="field">占問事由（選填）
@@ -86,7 +81,7 @@
     </section>
 
     <section class="card view" id="view-heluo" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>河洛理數</h2>
       <p class="muted">以出生的年、月、日、時排八字，化成「先天卦」與「後天卦」，再推大限、流年、流月、流日。這是看一生運程的方法，不是針對單一問題的占卦。</p>
       <form id="hl-form">
@@ -100,10 +95,10 @@
         </fieldset>
         <details class="lq-manual">
           <summary>其他選項</summary>
-          <p><label><input type="checkbox" id="hl-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
+          <p><label class="chk"><input type="checkbox" id="hl-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
-        <p><label><input type="checkbox" id="hl-remember"> 記住生辰（與紫微斗數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="hl-remember"> 記住生辰（與紫微斗數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
         <button type="submit" class="primary" id="hl-go">排河洛命卦</button>
         <p class="error" id="hl-err" role="alert" hidden></p>
       </form>
@@ -111,7 +106,7 @@
     </section>
 
     <section class="card view" id="view-ziwei" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>紫微斗數</h2>
       <p class="muted">以農曆出生的年、月、日、時，把星曜排進十二宮，看性格、際遇與各階段的運。填西曆即可，程式會換成農曆。</p>
       <form id="zw-form">
@@ -125,14 +120,14 @@
         </fieldset>
         <details class="lq-manual">
           <summary>其他選項</summary>
-          <p><label><input type="checkbox" id="zw-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
+          <p><label class="chk"><input type="checkbox" id="zw-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
         <fieldset class="hl-sex"><legend>排法</legend>
           <label><input type="radio" name="zw-mode" value="book" checked> 照《紫微斗數全書》</label>
           <label><input type="radio" name="zw-mode" value="common"> 通行排法（多數軟體）</label>
         </fieldset>
-        <p><label><input type="checkbox" id="zw-remember"> 記住生辰（與河洛理數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="zw-remember"> 記住生辰（與河洛理數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
         <button type="submit" class="primary" id="zw-go">排紫微命盤</button>
         <p class="error" id="zw-err" role="alert" hidden></p>
       </form>
@@ -140,8 +135,15 @@
     </section>
 
     <section class="card view" id="view-prefs" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
       <h2>設定</h2>
+      <h3>外觀</h3>
+      <label class="field">色彩模式
+        <select id="pref-theme">
+          <option value="auto">跟隨系統</option>
+          <option value="light">淺色</option>
+          <option value="dark">深色</option>
+        </select>
+      </label>
       <h3>結果要顯示哪些內容</h3>
       <p class="muted">勾選要在結果「依據」中顯示的區塊，選擇會記在這個瀏覽器。結論卡一律顯示。</p>
       <div class="checks" id="prefs-checks"></div>
@@ -155,15 +157,9 @@
         </label>
         <label class="inline"><input type="checkbox" id="pref-autosave"> 起卦後自動存入歷史紀錄</label>
       </div>
-      <h3>外觀</h3>
-      <label class="field">色彩模式
-        <select id="pref-theme">
-          <option value="auto">跟隨系統</option>
-          <option value="light">淺色</option>
-          <option value="dark">深色</option>
-        </select>
-      </label>
+      <div id="prefs-account" hidden><h3>帳號</h3><button type="button" id="btn-account">雲端同步與帳號</button></div>
       <h3>關於</h3>
+      <button type="button" id="btn-install" hidden>安裝到手機</button>
       <p class="muted">目前版本：<span id="app-version">讀取中…</span>。有新版本時會跳出更新視窗；也可以按下面的按鈕手動檢查。</p>
       <button type="button" id="check-update">檢查更新</button>
       <p class="muted" id="check-update-msg" role="status"></p>
@@ -172,22 +168,29 @@
     <!-- 分頁：起卦（首頁） -->
     <!-- 分頁：更多（其他功能的入口）-->
     <section class="card view" id="view-more" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
-      <h2>更多</h2>
+      <h2>術數</h2>
+      <h3>問一件事</h3>
+      <ul class="morelist">
+        <li><button type="button" data-go="home"><b>梅花易數</b><span>用數字、字或時間起卦，看體用生剋</span></button></li>
+        <li><button type="button" data-go="lingqi"><b>靈棋占</b><span>《靈棋經》十二棋，擲一次看一卦</span></button></li>
+      </ul>
+      <h3>看一生（用生辰）</h3>
+      <ul class="morelist">
+        <li><button type="button" data-go="ziwei"><b>紫微斗數</b><span>排命盤、論十二宮、查格局</span></button></li>
+        <li><button type="button" data-go="heluo"><b>河洛理數</b><span>生辰化成先天、後天卦，看大限流年</span></button></li>
+        <li><button type="button" data-go="tieban"><b>鐵板神數</b><span>一萬兩千條文：由生辰起數，或用編號、關鍵字、題目查</span></button></li>
+      </ul>
+      <h3>閱讀與查詢</h3>
       <ul class="morelist">
         <li><button type="button" data-go="poem"><b>每日一詩</b><span>邵雍《伊川擊壤集》，每天一首，附白話</span></button></li>
-        <li><button type="button" data-go="huangji"><b>皇極經世</b><span>一元十二萬九千六百年，看某一年在哪裡、書中記了什麼</span></button></li>
-        <li><button type="button" data-go="tieban"><b>鐵板神數</b><span>一萬兩千條文：由生辰起數，或用編號、密碼、題目查</span></button></li>
-        <li><button type="button" data-go="lingqi"><b>靈棋占</b><span>《靈棋經》十二棋，擲一次看一卦</span></button></li>
-        <li><button type="button" data-go="heluo"><b>河洛理數</b><span>生辰化成先天、後天卦，看大限流年</span></button></li>
-        <li><button type="button" data-go="ziwei"><b>紫微斗數</b><span>排命盤、論十二宮、查格局</span></button></li>
+        <li><button type="button" data-go="huangji"><b>皇極經世</b><span>看某一年在一元十二萬九千六百年的哪裡、書中記了什麼</span></button></li>
         <li><button type="button" data-go="xiang"><b>類象查詢</b><span>查一件事物屬於哪一卦</span></button></li>
       </ul>
     </section>
 
     <!-- 分頁：每日一詩 -->
     <section class="card view" id="view-poem" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>每日一詩</h2>
       <div class="row poem-nav">
         <button type="button" id="poem-prev">← 前一天</button>
@@ -208,7 +211,7 @@
 
     <!-- 分頁：皇極經世 -->
     <section class="card view" id="view-huangji" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>皇極經世</h2>
       <p class="muted">邵雍把時間分成元、會、運、世：三十年一世，十二世一運，三十運一會，十二會一元，共 129,600 年。輸入一個年份，看它在整個週期的什麼位置，以及書中年表記下的事。</p>
       <form id="hj-form">
@@ -227,7 +230,7 @@
 
     <!-- 分頁：鐵板神數 -->
     <section class="card view" id="view-tieban" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>鐵板神數</h2>
       <p class="muted">古書把一生的事編成一萬兩千條短句，編號 1001 到 13000。先由八字得卦、由卦得數，再依數查條文；也可以直接輸入編號、密碼或關鍵字，或依題目瀏覽。</p>
       <div class="seg" role="tablist" aria-label="鐵板神數的查法">
@@ -238,7 +241,7 @@
       <div role="tabpanel" id="tb-p-q" aria-labelledby="tb-t-q">
         <form id="tb-form">
           <label class="field">編號、密碼或關鍵字<input type="search" id="tb-q" placeholder="例：4542、庚壬庚丙、春風" autocomplete="off" enterkeyhint="search"></label>
-          <div class="row"><button type="submit" class="primary">查詢</button><button type="button" id="tb-rand">隨機一條</button></div>
+          <div class="row btnrow"><button type="submit" class="primary">查詢</button><button type="button" id="tb-rand">隨機一條</button></div>
           <p class="error" id="tb-qerr" role="alert" hidden></p>
         </form>
         <div id="tb-result" aria-live="polite"></div>
@@ -255,10 +258,10 @@
         </fieldset>
         <details class="lq-manual">
           <summary>其他選項</summary>
-          <p><label><input type="checkbox" id="tb-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
+          <p><label class="chk"><input type="checkbox" id="tb-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
-        <p><label><input type="checkbox" id="tb-remember"> 記住生辰（與河洛理數、紫微斗數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="tb-remember"> 記住生辰（與河洛理數、紫微斗數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
         <button type="submit" class="primary">起數</button>
         <p class="error" id="tb-err" role="alert" hidden></p>
         </form>
@@ -268,7 +271,7 @@
         <label class="field">題目<select id="tb-cat"></select></label>
         <div id="tb-topics"></div>
       </div>
-      <p><label><input type="checkbox" id="tb-hide" checked> 不顯示談壽命、死亡的條文</label></p>
+      <p><label class="chk"><input type="checkbox" id="tb-hide" checked> 不顯示談壽命、死亡的條文</label></p>
       <p class="muted">條文是古代命書的話，用語帶有當時的階級與性別觀念，也常斷言禍福。它不能預知你或家人的健康、壽命與財運，請當成古籍文字來讀。</p>
     </section>
 
@@ -311,7 +314,7 @@
 
     <!-- 分頁：類象查詢 -->
     <section class="card view" id="view-xiang" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <button type="button" class="back" data-go="more">‹ 術數</button>
       <h2>卦應類象查詢</h2>
       <p class="muted">《梅花易數》卷三〈卦應〉（p.183-198）。起卦當下見到的事物，可以在這裡查它屬於哪一卦，用作「外應」。</p>
       <label class="field">搜尋（例如：魚、老人、酒、東北、紅）
@@ -323,7 +326,6 @@
 
     <!-- 分頁：歷史 -->
     <section class="card view" id="view-history" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
       <h2>歷史紀錄</h2>
       <div class="row">
         <button type="button" id="hist-export">匯出 JSON</button>
@@ -336,23 +338,35 @@
 
     <!-- 分頁：帳號（Supabase，可選） -->
     <section class="card view" id="view-account" hidden>
-      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <button type="button" class="back" data-go="prefs">‹ 設定</button>
       <h2>帳號與雲端同步</h2>
       <div id="account-body"></div>
     </section>
   </main>
 
   <footer class="wrap muted foot">
-    <details>
+    <details id="how-install">
       <summary>如何安裝成手機 App</summary>
       <p><strong>iPhone（Safari）</strong>：點下方「分享」按鈕 → 「加入主畫面」。<br>
-         <strong>Android（Chrome）</strong>：點右上角選單 → 「安裝應用程式」或「加到主畫面」，或直接按上方「安裝到手機」。<br>
+         <strong>Android（Chrome）</strong>：點右上角選單 → 「安裝應用程式」或「加到主畫面」，或到「設定」按「安裝到手機」。<br>
          安裝後會全螢幕開啟，沒有網路也能排盤；歷史紀錄存在手機本機（登入雲端則可同步）。</p>
     </details>
-    <p>發現錯字或內容有誤？<a href="https://github.com/weifenglin0103-code/meihua-yishu/issues/new" target="_blank" rel="noopener">回報錯誤（GitHub）</a></p>
+    <details>
+      <summary>資料來源與說明</summary>
+        <dl class="terms">
+          <dt>經文</dt><dd>傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文</dd>
+          <dt>規則</dt><dd>邵雍《梅花易數》（陳明點校）</dd>
+          <dt>靈棋占</dt><dd>《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）</dd>
+          <dt>河洛理數</dt><dd>《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）</dd>
+          <dt>紫微斗數</dt><dd>《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）</dd>
+          <dt>鐵板神數</dt><dd>《康節說易全書·鐵板神數》（舊題邵雍撰，陳明點校，學林出版社）</dd>
+          <dt>皇極經世</dt><dd>《康節說易全書·皇極經世書》（邵雍撰，四庫全書本）</dd>
+          <dt>每日一詩</dt><dd>《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）</dd>
+        </dl>
+      <p>白話說明為本程式撰寫的意譯（含 AI 協助），已對照周振甫《周易譯注》校訂；《周易》各家解釋分歧，歧異處附「另有一說」。僅幫助理解大意，並非學術注解；原文請以上方文言為準。</p>
+    </details>
     <p>斷語為依原書體用、旺衰規則所做的簡化推算，僅供娛樂與自我反思，不構成任何決策建議。</p>
-    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）；靈棋占：《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）；河洛理數：《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）；紫微斗數：《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）；鐵板神數：《康節說易全書·鐵板神數》（舊題邵雍撰，陳明點校，學林出版社）；皇極經世：《康節說易全書·皇極經世書》（邵雍撰，四庫全書本）；每日一詩：《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）。</p>
-    <p>白話說明為本程式撰寫的意譯（含 AI 協助），已對照周振甫《周易譯注》校訂；《周易》各家解釋分歧，歧異處附「另有一說」。僅幫助理解大意，並非學術注解；原文請以上方文言為準。</p>
+    <p>發現錯字或內容有誤？<a href="https://github.com/weifenglin0103-code/meihua-yishu/issues/new" target="_blank" rel="noopener">回報錯誤（GitHub）</a></p>
   </footer>
 
   <!-- 操作回饋：提示訊息（可含「復原」）與螢幕閱讀器播報區 -->

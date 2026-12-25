@@ -666,7 +666,8 @@
   }
   function paintHistory() {
     var list = historyCache.filter(function (r) { return !(pendingDel && pendingDel.id === r.id); });
-    $("#history-list").innerHTML = list.length ? list.map(histRow).join("") : '<li class="muted">還沒有紀錄。排一盤後，結果會自動出現在這裡。</li>';
+    $("#hist-export").hidden = $("#hist-clear").hidden = !list.length;
+    $("#history-list").innerHTML = list.length ? list.map(histRow).join("") : '<li class="hist-empty">還沒有紀錄。起一卦或擲一次靈棋，結果會自動存在這裡。<button type="button" class="primary" data-go="home">去起卦</button></li>';
   }
   function renderHistory() {
     $("#hist-source").textContent = cloud.user ? "資料來源：雲端（" + cloud.user.email + "）" : "資料來源：這個瀏覽器（本機）";
@@ -823,7 +824,6 @@
       var faces = []; ["上", "中", "下"].forEach(function (k, j) { for (var i = 0; i < 4; i++) faces.push({ kind: k, up: i < c[j] }); });
       doLq({ counts: c, faces: faces, code: code });
     });
-    $("#btn-lingqi").addEventListener("click", function () { navigate("lingqi"); });
   }
 
   // ---------- 河洛理數 ----------
@@ -926,7 +926,6 @@
   }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function initHl() {
-    $("#btn-heluo").addEventListener("click", function () { navigate("heluo"); });
     $("#hl-form").addEventListener("submit", function (e) { e.preventDefault(); doHl(); });
     $("#hl-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
     fillBirth(readBirth());
@@ -1113,7 +1112,6 @@
     });
   }
   function initZw() {
-    $("#btn-ziwei").addEventListener("click", function () { navigate("ziwei"); });
     $("#zw-form").addEventListener("submit", function (e) { e.preventDefault(); doZw(); });
     $("#zw-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
     $$('input[name="zw-mode"]').forEach(function (r) { r.addEventListener("change", function () { if (zw.ch) doZw(); }); });
@@ -1147,7 +1145,7 @@
   function loadSupabase() {
     var cfg = window.MEIHUA_CONFIG || {};
     if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) return;
-    $("#btn-account").hidden = false;
+    $("#prefs-account").hidden = false;
     var s = document.createElement("script");
     s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
     s.onload = function () {
@@ -1426,7 +1424,9 @@
   var refreshVersion = null;   // 由 initPwa 設定：重新讀取「目前版本」
   var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "poem", "huangji", "tieban", "more", "prefs", "account"];
   var currentView = "home";
-  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", huangji: "皇極經世・梅花易數排盤", tieban: "鐵板神數・梅花易數排盤", more: "更多・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
+  // 子頁屬於哪個主分頁（底部選單要亮起哪一個）
+  var TAB_OF = { xiang: "more", lingqi: "more", heluo: "more", ziwei: "more", poem: "more", huangji: "more", tieban: "more", account: "prefs" };
+  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", huangji: "皇極經世・梅花易數排盤", tieban: "鐵板神數・梅花易數排盤", more: "術數・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
   function routeFromHash() {
     var m = /^#\/(history|xiang|lingqi|heluo|ziwei|poem|huangji|tieban|more|prefs|account)$/.exec(location.hash);
     if (m) return m[1];
@@ -1438,8 +1438,9 @@
     document.title = VIEW_TITLES[name] || VIEW_TITLES.home;
     document.body.setAttribute("data-view", name);
     VIEWS.forEach(function (v) { var el = $("#view-" + v); if (el) el.hidden = v !== name; });
+    var tab = TAB_OF[name] || name;
     $$(".topnav button[data-view]").forEach(function (b) {
-      if (b.getAttribute("data-view") === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+      if (b.getAttribute("data-view") === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     if (name === "history") renderHistory();
     if (name === "xiang") renderXiang();
@@ -1542,7 +1543,7 @@
     $("#pref-autosave").checked = !!prefs.autosave;
     $("#btn-prefs").addEventListener("click", function () { navigate("prefs"); });
     $("#btn-home").addEventListener("click", function () { navigate("home"); });
-    $$("[data-go]").forEach(function (b) { b.addEventListener("click", function () { navigate(b.getAttribute("data-go")); }); });
+    document.addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) navigate(b.getAttribute("data-go")); });
     $("#prefs-checks").addEventListener("change", function (e) {
       var k = e.target.getAttribute("data-show"); if (!k) return;
       prefs.show[k] = e.target.checked; savePrefs(); if (k === "poem") { poemStrip(); return; } if (last) renderResult(last, { noScroll: true }); if (zw.ch) { zwDraw(); zwGe(); }
@@ -1555,7 +1556,6 @@
     $("#pref-autosave").addEventListener("change", function (e) { prefs.autosave = e.target.checked; savePrefs(); });
 
     // 類象查詢
-    $("#btn-xiang").addEventListener("click", function () { navigate("xiang"); });
     $("#xiang-q").addEventListener("input", renderXiang);
     $("#xiang-tabs").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-x]"); if (!b) return;
