@@ -241,3 +241,16 @@ ul.advice li { margin: 4px 0; }
 /* 另有一說：與「白話」並列，但用虛線框與較淡底色區分，表示是補充的別種讀法 */
 .plain.alt { background: transparent; border: 1px dashed var(--line-strong); margin-top: 4px; }
 .plain.alt b { color: var(--muted); }
+
+/* ---------- 靈棋占 ---------- */
+.lq-manual { margin: var(--s3) 0; }
+.lq-manual select { min-width: 64px; }
+.lq-pieces { display: grid; gap: var(--s2); margin: var(--s3) 0 0; }
+.lq-row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.lq-row .lq-kind { width: 2em; font-weight: 700; }
+.lq-piece { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line-strong); font-weight: 700; background: var(--soft); color: var(--muted); }
+.lq-piece.up { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.lq-xiang { font-size: 1.05rem; line-height: 1.8; }
+.lq-poem { margin: var(--s2) 0; line-height: 1.9; }
+.lq-note { margin: var(--s2) 0; }
+.lq-note b { display: inline-block; min-width: 3.2em; }

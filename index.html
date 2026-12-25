@@ -42,6 +42,7 @@
       <button type="button" id="btn-home" data-view="home">起卦</button>
       <button type="button" id="btn-history" data-view="history">歷史紀錄</button>
       <button type="button" id="btn-xiang" data-view="xiang">類象查詢</button>
+      <button type="button" id="btn-lingqi" data-view="lingqi">靈棋占</button>
       <button type="button" id="btn-prefs" data-view="prefs">設定</button>
       <button type="button" id="btn-account" data-view="account" hidden>帳號</button>
       <button type="button" id="btn-install" hidden>📲 安裝到手機</button>
@@ -60,6 +61,27 @@
 
   <main class="wrap" id="main" tabindex="-1">
     <!-- 分頁：設定 -->
+    <section class="card view" id="view-lingqi" hidden>
+      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <h2>靈棋經占</h2>
+      <p class="muted">古法「十二棋」：十二顆棋，四顆寫「上」、四顆寫「中」、四顆寫「下」，擲出後只看字面朝上的，數各有幾顆，共 125 卦，直接看卦辭，不用推算體用。與梅花易數是不同的占法。</p>
+      <label class="field">占問事由（選填）
+        <input id="lq-question" type="text" maxlength="100" placeholder="例如：這次投資可以嗎？" autocomplete="off">
+      </label>
+      <button type="button" class="primary" id="lq-toss">🎲 擲十二棋</button>
+      <details class="lq-manual">
+        <summary>我有實體棋子：手動輸入結果</summary>
+        <p class="muted">數一數字面朝上的棋子：寫「上」的有幾顆、寫「中」的有幾顆、寫「下」的有幾顆（各 0 到 4）。</p>
+        <div class="row">
+          <label>上 <select id="lq-n0" aria-label="朝上的「上」棋數"></select></label>
+          <label>中 <select id="lq-n1" aria-label="朝上的「中」棋數"></select></label>
+          <label>下 <select id="lq-n2" aria-label="朝上的「下」棋數"></select></label>
+          <button type="button" id="lq-manual">查這一卦</button>
+        </div>
+      </details>
+      <div id="lq-result" aria-live="polite"></div>
+    </section>
+
     <section class="card view" id="view-prefs" hidden>
       <button type="button" class="back" data-go="home">← 返回起卦</button>
       <h2>設定</h2>
@@ -169,7 +191,7 @@
     </details>
     <p>發現錯字或內容有誤？<a href="https://github.com/weifenglin0103-code/meihua-yishu/issues/new" target="_blank" rel="noopener">回報錯誤（GitHub）</a></p>
     <p>斷語為依原書體用、旺衰規則所做的簡化推算，僅供娛樂與自我反思，不構成任何決策建議。</p>
-    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）。</p>
+    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）；靈棋占：《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）。</p>
     <p>白話說明為本程式撰寫的意譯（含 AI 協助），已對照周振甫《周易譯注》校訂；《周易》各家解釋分歧，歧異處附「另有一說」。僅幫助理解大意，並非學術注解；原文請以上方文言為準。</p>
   </footer>
 
@@ -186,6 +208,7 @@
   <script src="js/data-guaying.js"></script>
   <script src="js/data-baihua.js"></script>
   <script src="js/core.js"></script>
+  <script src="js/lingqi.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

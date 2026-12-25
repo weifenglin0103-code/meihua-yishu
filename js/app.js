@@ -86,6 +86,7 @@
   ];
   var MAIN_COUNT = 3;
   var METHOD_LABEL = {}; METHODS.forEach(function (m) { METHOD_LABEL[m[0]] = m[1]; });
+  METHOD_LABEL.lingqi = "靈棋經";
   var method = METHODS.some(function (m) { return m[0] === prefs.lastMethod; }) ? prefs.lastMethod : "number";
   function methodInMore(k) { return METHODS.slice(MAIN_COUNT).some(function (m) { return m[0] === k; }); }
   var moreOpen = methodInMore(method);
@@ -656,8 +657,9 @@
     var lvlOk = C.LADDER.indexOf(sm.level) >= 0;
     var badge = lvlOk ? ' <span class="badge ' + C.levelTone(sm.level) + '">' + C.levelSymbol(sm.level) + " " + esc(sm.level) + "</span>" : "";
     var label = esc(r.question || "（未填事由）");
+    var tail = r.method === "lingqi" ? esc(sm.ben || "") + "（" + esc(sm.label || "") + "）" : esc(sm.ben || "") + " → " + esc(sm.bian || "");
     return '<li><div><div class="q">' + label + badge + '</div><div class="meta2">' + esc(fmtWhen(new Date(r.ts || r.whenISO))) + " · " + esc(METHOD_LABEL[r.method] || r.method) +
-      (r.category ? " · " + esc(r.category) : "") + " · " + esc(sm.ben || "") + " → " + esc(sm.bian || "") + "</div></div>" +
+      (r.category ? " · " + esc(r.category) : "") + " · " + tail + "</div></div>" +
       '<div class="hist-actions"><button type="button" data-open="' + esc(r.id) + '">開啟</button>' +
       '<button type="button" class="danger" data-del="' + esc(r.id) + '" aria-label="刪除：' + label + '">刪除</button></div></li>';
   }
@@ -692,12 +694,120 @@
   }
 
   function openRecord(rec) {
+    if (rec.method === "lingqi") { navigate("lingqi"); showLq(rec.divination, rec.question, rec.whenISO || rec.ts); return; }
     var d = rec.divination, when = new Date(rec.whenISO || rec.ts);
     var res = C.cast(d, when, rec.monthMode || prefs.monthMode, rec.ying || {});
     res.record_question = rec.question;
     last = res;
     navigate("home");
     renderResult(res);
+  }
+
+
+  // ---------- 靈棋經占 ----------
+  var lqState = { loading: false, failed: false, waiting: [] };
+  function ensureLq(cb) {
+    if (window.LingqiData) { cb(true); return; }
+    if (lqState.failed) { cb(false); return; }
+    lqState.waiting.push(cb);                                  // 載入中再次呼叫也會被通知（例如先顯示、再存檔）
+    if (lqState.loading) return;
+    lqState.loading = true;
+    function done(ok) { lqState.loading = false; if (!ok) lqState.failed = true; var w = lqState.waiting; lqState.waiting = []; w.forEach(function (f) { f(ok); }); }
+    var sc = document.createElement("script");
+    sc.src = "js/data-lingqi.js";
+    sc.onload = function () { done(!!window.LingqiData); };
+    sc.onerror = function () { done(false); };
+    document.head.appendChild(sc);
+  }
+  function lqNote(k, name, text) { return text ? '<p class="lq-note"><b>' + name + "</b>" + esc(text) + "</p>" : ""; }
+  function lqSect(title, preview, body, open) {
+    return '<details class="card sect"' + (open ? " open" : "") + '><summary><h3 class="stitle">' + title + '</h3><span class="spreview">' + esc(preview) + "</span></summary><div class=\"sbody\">" + body + "</div></details>";
+  }
+  function lqPieces(faces) {
+    if (!faces || faces.length !== 12) return "";
+    var rows = "";
+    ["上", "中", "下"].forEach(function (k) {
+      var fs = faces.filter(function (f) { return f.kind === k; });
+      rows += '<div class="lq-row"><span class="lq-kind">' + k + "</span>" + fs.map(function (f) {
+        return '<span class="lq-piece' + (f.up ? " up" : "") + '" role="img" aria-label="' + k + "棋：" + (f.up ? "字面朝上" : "字面朝下") + '">' + (f.up ? k : "·") + "</span>";
+      }).join("") + "</div>";
+    });
+    return '<div class="lq-pieces" aria-label="十二顆棋的擲出結果">' + rows + "</div>";
+  }
+  function renderLq(div, question, whenISO) {
+    var D = window.LingqiData, e = D.ENTRIES[div.code], counts = div.counts || window.Lingqi.countsOf(div.code);
+    var lab = window.Lingqi.label(counts);
+    var poems = e.poems.map(function (p, i) {
+      return '<p class="lq-poem">' + (e.poems.length > 1 ? "<b>" + (i ? "又曰" : "詩曰") + "：</b><br>" : "") + p.map(esc).join("<br>") + "</p>";
+    }).join("");
+    var order = D.ORDER.indexOf(div.code) + 1;
+    var html = '<section class="card conclusion" aria-labelledby="lq-title">' +
+      '<div class="concl-top"><h2 id="lq-title" class="big" tabindex="-1">' + esc(e.name) + "</h2>" +
+      '<span class="badge lg">' + esc(lab) + "</span></div>" +
+      '<p class="sub2">' + (order && div.code !== "000" ? "第 " + order + " 卦 · " : "") + esc(e.aura || "") + "</p>" +
+      '<p class="oneline"><strong>' + esc(e.label || "吉凶未分，靜默自守") + "</strong></p>" +
+      '<blockquote class="lq-xiang"><b>象曰</b>：' + esc(e.xiang) + "</blockquote>" +
+      (e.sum ? "<p><b>綜合說明</b>：" + esc(e.sum) + "</p>" : "") +
+      lqPieces(div.faces) +
+      '<p class="muted meta">' + esc(question || "（未填事由）") + " · 靈棋經 · " + esc(fmtWhen(new Date(whenISO || Date.now()))) + "</p></section>" +
+      lqSect("各家注解（古文）", "顏、何、陳、劉四家",
+        lqNote("yan", "顏曰", e.yan) + lqNote("he", "何曰", e.he) + lqNote("chen", "陳曰", e.chen) + lqNote("liu", "劉曰", e.liu) +
+        '<p class="muted">顏＝顏幼明（晉）、何＝何承天（宋）、陳＝陳師凱（元）、劉＝劉基（明），依書中序跋所載注家整理。</p>') +
+      lqSect("卦詩", previewText(e.poems[0].join(""), 14), poems) +
+      '<p class="muted">《靈棋經》為古代占書，作者舊題東方朔，多屬傳說；原文為古籍文言，此處不改寫、不評吉凶，請依事理自行判斷。僅供參考與娛樂。</p>';
+    var box = $("#lq-result"); box.innerHTML = html;
+    $("#lq-title").focus({ preventScroll: true });
+    try { box.scrollIntoView({ block: "start", behavior: "auto" }); } catch (err) { /* 忽略 */ }
+    announce("靈棋經：" + e.name + "，" + lab);
+  }
+  function showLq(div, question, whenISO) {
+    $("#lq-result").innerHTML = '<p class="muted" role="status">載入中…</p>';
+    ensureLq(function (ok) {
+      if (!ok) { $("#lq-result").innerHTML = '<p class="error">無法載入靈棋經資料，請檢查網路後再試。</p>'; return; }
+      renderLq(div, question, whenISO);
+    });
+  }
+  function doLq(div) {
+    if (casting) return;
+    casting = true; setTimeout(function () { casting = false; }, 400);
+    var question = $("#lq-question").value.trim();
+    var prev = question ? findRecentSame(question) : null;
+    var now = new Date();
+    showLq(div, question, now.toISOString());
+    ensureLq(function (ok) {
+      if (!ok) return;
+      if (prev) {
+        var hrs = Math.max(1, Math.round((Date.now() - new Date(prev.ts).getTime()) / 3600000));
+        toast("同一件事 " + hrs + " 小時前已占過。傳統講究一事一占，以第一次為準。", "看上次", function () { openRecord(prev); }, 9000);
+      }
+      if (prefs.autosave) {
+        var e = window.LingqiData.ENTRIES[div.code];
+        var rec = {
+          id: "L" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          ts: now.toISOString(), whenISO: now.toISOString(),
+          question: question, category: "", method: "lingqi",
+          divination: { method: "lingqi", code: div.code, counts: div.counts, faces: div.faces },
+          summary: { ben: e.name, label: window.Lingqi.label(div.counts) }
+        };
+        saveRecord(rec).then(function () { if (currentView === "history") renderHistory(); })
+          .catch(function (err) { console.error("儲存失敗", err); toast("已查得卦，但儲存歷史失敗：" + (err.message || err), null, null, 6000); });
+      }
+    });
+  }
+  function initLq() {
+    [0, 1, 2].forEach(function (i) {
+      var sel = $("#lq-n" + i); var o = "";
+      for (var n = 0; n <= 4; n++) o += '<option value="' + n + '">' + n + "</option>";
+      sel.innerHTML = o;
+    });
+    $("#lq-toss").addEventListener("click", function () { doLq(window.Lingqi.toss()); });
+    $("#lq-manual").addEventListener("click", function () {
+      var c = [0, 1, 2].map(function (i) { return +$("#lq-n" + i).value; });
+      var code = window.Lingqi.codeOf(c);
+      var faces = []; ["上", "中", "下"].forEach(function (k, j) { for (var i = 0; i < 4; i++) faces.push({ kind: k, up: i < c[j] }); });
+      doLq({ counts: c, faces: faces, code: code });
+    });
+    $("#btn-lingqi").addEventListener("click", function () { navigate("lingqi"); });
   }
 
   // ---------- 起卦流程 ----------
@@ -779,11 +889,11 @@
   // ---------- 事件綁定 ----------
   // ---------- 分頁（一次只顯示一頁；用網址 # 記錄，瀏覽器的返回鍵可用）----------
   var refreshVersion = null;   // 由 initPwa 設定：重新讀取「目前版本」
-  var VIEWS = ["home", "history", "xiang", "prefs", "account"];
+  var VIEWS = ["home", "history", "xiang", "lingqi", "prefs", "account"];
   var currentView = "home";
-  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
+  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
   function routeFromHash() {
-    var m = /^#\/(history|xiang|prefs|account)$/.exec(location.hash);
+    var m = /^#\/(history|xiang|lingqi|prefs|account)$/.exec(location.hash);
     if (m) return m[1];
     if (location.hash === "" || location.hash === "#/") return "home";
     return null;   // 未知 hash（跳到內容連結 #main、Supabase 登入回傳等）：不改變目前頁面
@@ -885,6 +995,7 @@
 
     // 歷史
     $("#btn-history").addEventListener("click", function () { navigate("history"); });
+    initLq();
     $("#history-list").addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
       var o = b.getAttribute("data-open"), d = b.getAttribute("data-del");
