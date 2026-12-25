@@ -23,3 +23,6 @@
 ## 古文經典
 《周易》經傳原文、邵雍《梅花易數》原文為公有領域；本專案引用時的出處見 `js/data-zhouyi.js` 與 `js/data-meihua.js` 檔頭。
 邵雍《伊川擊壤集》原文為公有領域；文字與標點取自維基文庫「伊川擊壤集」（https://zh.wikisource.org/wiki/伊川擊壤集 ，內容以 CC BY-SA 4.0 釋出），經本專案對校修改，見 `js/data-shi.js`。
+
+## 皇極經世書
+邵雍《皇極經世書》原文為公有領域；年表與觀物內外篇的文字、標點參考維基文庫「皇極經世」與「皇極經世書 (四庫全書本)」（https://zh.wikisource.org/wiki/皇極經世 、https://zh.wikisource.org/wiki/皇極經世書_(四庫全書本) ，內容以 CC BY-SA 4.0 釋出），再與紙本對讀修改，見 `js/data-huangji.js`。

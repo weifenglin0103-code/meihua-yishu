@@ -176,6 +176,7 @@
       <h2>更多</h2>
       <ul class="morelist">
         <li><button type="button" data-go="poem"><b>每日一詩</b><span>邵雍《伊川擊壤集》，每天一首，附白話</span></button></li>
+        <li><button type="button" data-go="huangji"><b>皇極經世</b><span>一元十二萬九千六百年，看某一年在哪裡、書中記了什麼</span></button></li>
         <li><button type="button" data-go="lingqi"><b>靈棋占</b><span>《靈棋經》十二棋，擲一次看一卦</span></button></li>
         <li><button type="button" data-go="heluo"><b>河洛理數</b><span>生辰化成先天、後天卦，看大限流年</span></button></li>
         <li><button type="button" data-go="ziwei"><b>紫微斗數</b><span>排命盤、論十二宮、查格局</span></button></li>
@@ -202,6 +203,25 @@
         <p class="muted" id="poem-count" role="status"></p>
         <ul class="poem-items" id="poem-items"></ul>
       </details>
+    </section>
+
+    <!-- 分頁：皇極經世 -->
+    <section class="card view" id="view-huangji" hidden>
+      <button type="button" class="back" data-go="home">← 返回起卦</button>
+      <h2>皇極經世</h2>
+      <p class="muted">邵雍把時間分成元、會、運、世：三十年一世，十二世一運，三十運一會，十二會一元，共 129,600 年。輸入一個年份，看它在整個週期的什麼位置，以及書中年表記下的事。</p>
+      <form id="hj-form">
+        <fieldset class="hl-sex"><legend>年份</legend>
+          <label><input type="radio" name="hj-era" value="ad" checked> 公元</label>
+          <label><input type="radio" name="hj-era" value="bc"> 公元前</label>
+        </fieldset>
+        <div class="row">
+          <label class="grow">第幾年<input type="number" id="hj-year" inputmode="numeric" min="1" max="67017" step="1" required></label>
+          <button type="submit" class="primary">查這一年</button>
+        </div>
+        <p class="error" id="hj-err" role="alert" hidden></p>
+      </form>
+      <div id="hj-result" aria-live="polite"></div>
     </section>
 
     <div class="view" id="view-home">
@@ -283,7 +303,7 @@
     </details>
     <p>發現錯字或內容有誤？<a href="https://github.com/weifenglin0103-code/meihua-yishu/issues/new" target="_blank" rel="noopener">回報錯誤（GitHub）</a></p>
     <p>斷語為依原書體用、旺衰規則所做的簡化推算，僅供娛樂與自我反思，不構成任何決策建議。</p>
-    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）；靈棋占：《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）；河洛理數：《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）；紫微斗數：《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）；每日一詩：《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）。</p>
+    <p>經文：傅佩榮《傅佩榮易經課》解卦手冊中的《周易》原文；規則：邵雍《梅花易數》（陳明點校）；靈棋占：《靈棋經》（四庫全書本，舊題東方朔撰，作者歸屬為傳說）；河洛理數：《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）；紫微斗數：《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）；皇極經世：《康節說易全書·皇極經世書》（邵雍撰，四庫全書本）；每日一詩：《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）。</p>
     <p>白話說明為本程式撰寫的意譯（含 AI 協助），已對照周振甫《周易譯注》校訂；《周易》各家解釋分歧，歧異處附「另有一說」。僅幫助理解大意，並非學術注解；原文請以上方文言為準。</p>
   </footer>
 

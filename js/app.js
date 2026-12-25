@@ -1247,14 +1247,70 @@
     });
   }
 
+  // ---------- 皇極經世 ----------
+  var hj = { year: 0, yu: -1 };
+  function withHj(cb) { lazy("Huangji", "js/huangji.js", function () { lazy("HuangjiData", "js/data-huangji.js", cb); }); }
+  function openHj() { if (!hj.year) { hj.year = lunarYearNow(); renderHj(); } }
+  function lunarYearNow() { return window.MeihuaCore.lunarInfo(new Date()).year; }
+  function cnBig(n) {
+    if (n < 100) return cnNum(n);
+    var s = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"], u = [[1000, "千"], [100, "百"]], o = "";
+    u.forEach(function (x) { var d = Math.floor(n / x[0]); if (d) { o += s[d] + x[1]; n %= x[0]; } });
+    return o + (n ? cnNum(n) : "");
+  }
+  function hjRange(a, b) { return (a < 0 ? "前 " + -a : a) + "–" + (b < 0 ? "前 " + -b : b); }
+  function hjYearBtn(y, html) { return '<li><button type="button" class="hj-y" data-hjy="' + y + '"><b>' + (y < 0 ? "前 " + -y : y) + " " + window.Huangji.ganzhi(y) + "</b><span>" + html + "</span></button></li>"; }
+  function renderHj() {
+    withHj(function () {
+      var box = $("#hj-result"), H = window.Huangji, D = window.HuangjiData;
+      if (!H) { box.innerHTML = '<p class="error">載入失敗，請檢查網路後重新開啟。</p>'; return; }
+      var y = hj.year, p = H.locate(y), now = lunarYearNow(), ay = H.asYear(p), ad = H.asDay(p), ev = D && D.Y[y], sm = D && D.S[p.shi];
+      $$("input[name=hj-era]").forEach(function (r) { r.checked = r.value === (y < 0 ? "bc" : "ad"); });
+      $("#hj-year").value = Math.abs(y);
+      var h = '<div class="row hj-step"><button type="button" data-hjs="-1">前一年</button><button type="button" data-hjs="1">後一年</button><button type="button" data-hjs="-30">前一世</button><button type="button" data-hjs="30">後一世</button>' + (y === now ? "" : '<button type="button" data-hjs="0">回今年</button>') + "</div>";
+      h += '<h3 class="hj-title">' + H.yearName(y) + "・" + p.ganzhi + "年" + (y === now ? "（今年）" : "") + "</h3>";
+      h += '<div class="hj-cells"><div><small>會</small><b>' + p.huiBr + "</b><span>第 " + p.hui + " 會，共 12</span></div><div><small>運</small><b>" + p.yunSt + "</b><span>會中第 " + p.yunInHui + " 運，共 30</span></div><div><small>世</small><b>" + p.shiBr + "</b><span>運中第 " + p.shiInYun + " 世，共 12</span></div><div><small>年</small><b>" + p.ganzhi + "</b><span>世中第 " + p.nian + " 年，共 30</span></div></div>";
+      h += '<p class="hj-book">經元之甲一・經會之' + p.huiBr + cnBig(p.hui) + "・經運之" + p.yunSt + cnBig(p.yun) + "・經世之" + p.shiBr + cnBig(p.shi) + "</p>";
+      h += '<div class="hj-bar" role="img" aria-label="一元十二會，這一年在第 ' + p.hui + ' 會">' + H.HUI.map(function (g, i) { return '<div class="' + (i + 1 === p.hui ? "on" : i + 1 < p.hui ? "past" : "") + '"><i>' + g.sym + "</i><b>" + "子丑寅卯辰巳午未申酉戌亥"[i] + "</b><small>" + g.gua + "</small></div>"; }).join("") + "</div>";
+      h += "<h4>白話</h4><ul><li>這一年在<b>" + p.huiBr + "會</b>（" + hjRange(p.huiFrom, p.huiTo) + " 年），配<b>" + p.gua.gua + "卦</b>" + (p.gua.note ? "：" + p.gua.note : "") + "。</li>" +
+        "<li>同一運是 " + hjRange(p.yunFrom, p.yunTo) + " 年，同一世是 " + hjRange(p.shiFrom, p.shiTo) + " 年。</li>" +
+        "<li>把一元縮成<b>一天</b>，這一年大約是" + (ad.h < 12 ? (ad.h < 6 ? "凌晨" : "上午") : ad.h < 18 ? "下午" : "晚上") + " " + ad.h + ":" + pad2(ad.m) + (p.hui === 7 && ad.h < 12 ? "，還沒到正午" : "") + "。</li>" +
+        "<li>把一元縮成<b>一年</b>，這一年大約是農曆" + ay.month + "的第 " + ay.day + " 天、" + ay.hourBr + "時。</li></ul>";
+      var inBook = y >= -2357 && y <= 959;
+      var body = "";
+      if (inBook && D) {
+        body += ev ? "<h4>這一年</h4><p class=\"hj-ev\">" + esc(ev) + "</p>" : "<p>書中這一年只列干支，沒有記事。</p>";
+        if (sm) body += "<h4>這一世（" + hjRange(p.shiFrom, p.shiTo) + "）大意</h4><p>" + esc(sm) + "</p>" + (D.PG[p.shi] ? '<p class="muted">原文見《皇極經世書（上）》第 ' + D.PG[p.shi] + " 頁起；大意為本程式撰寫。</p>" : "");
+        var ys = H.shiYears(p).filter(function (k) { return D.Y[k]; });
+        if (ys.length) body += '<details class="hl-src"><summary>這一世的原文（' + ys.length + ' 條）</summary><ul class="hj-list">' + ys.map(function (k) { return hjYearBtn(k, esc(D.Y[k])); }).join("") + "</ul></details>";
+      } else body += "<p>書中的紀事從公元前 2357 年（帝堯甲辰）到公元 959 年（後周顯德六年）；這一年不在範圍內，下面是同一個干支的年份，可以對照。</p>";
+      if (D) {
+        var same = []; for (var k = H.shift(-2357, ((p.n - H.locate(-2357).n) % 60 + 60) % 60); k <= 959; k = H.shift(k, 60)) if (k !== y && D.Y[k]) same.push(k);
+        if (same.length) body += '<details class="hl-src"><summary>書中歷次' + p.ganzhi + "年的記事（" + same.length + ' 條）</summary><ul class="hj-list">' + same.map(function (k) { return hjYearBtn(k, esc(D.Y[k])); }).join("") + "</ul></details>";
+      } else body += '<p class="error">書中年表載入失敗，請檢查網路。</p>';
+      h += lqSect("書中年表", ev ? "這一年有記事" : sm ? "這一世大意" : "同干支年對照", body, true);
+      if (D) h += '<div class="hj-yu" id="hj-yu"></div>';
+      h += lqSect("關於元會運世", "怎麼算、書中沒說的", "<ul><li>定位以書中年表為準：經世之子二千一百六十一的甲子年，書中標為公元前 2217 年；其餘年份依此推算。</li><li>一年以農曆計；正月初一以前屬於前一年。</li><li>十二會所配的卦是十二消息卦，依書前導讀。開物在寅會（星之己七十六），閉物在戌會（星之戊三百一十五）。</li><li>坊間另有替每一運、每一世、每一年配卦的「值年卦」，各家配法不同，本書沒有列出，所以這裡不提供。</li><li>早期年代（周共和以前）是邵雍依當時史料推定，與今天的考古斷代不同，例如武王伐紂。</li><li>這是古人的歷史哲學，不是科學上的年代學，也不能用來預測某一年會發生什麼事。</li></ul>", false);
+      box.innerHTML = h; hjYu(false);
+    });
+  }
+  function hjYu(next) {
+    var el = $("#hj-yu"), D = window.HuangjiData; if (!el || !D) return;
+    if (hj.yu < 0 || next) { var n; do { n = Math.floor(Math.random() * D.YU.length); } while (n === hj.yu); hj.yu = n; }
+    var u = D.YU[hj.yu];
+    el.innerHTML = "<h4>觀物一則</h4><blockquote>" + esc(u[1]) + "</blockquote><p>" + esc(u[2]) + '</p><p class="muted">《皇極經世書・觀物' + ({ "外上": "外篇上", "外下": "外篇下", "內": "內篇" })[u[0]] + '》。白話為本程式撰寫。</p><button type="button" id="hj-yunext">換一則</button>';
+    $("#hj-yunext").addEventListener("click", function () { hjYu(true); $("#hj-yunext").focus(); });
+  }
+  function hjGo(y) { if (!window.Huangji || !window.Huangji.locate(y)) return false; hj.year = y; renderHj(); return true; }
+
   // ---------- 事件綁定 ----------
   // ---------- 分頁（一次只顯示一頁；用網址 # 記錄，瀏覽器的返回鍵可用）----------
   var refreshVersion = null;   // 由 initPwa 設定：重新讀取「目前版本」
-  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "poem", "more", "prefs", "account"];
+  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "poem", "huangji", "more", "prefs", "account"];
   var currentView = "home";
-  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", more: "更多・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
+  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", huangji: "皇極經世・梅花易數排盤", more: "更多・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
   function routeFromHash() {
-    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|poem|more|prefs|account)$/.exec(location.hash);
+    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|poem|huangji|more|prefs|account)$/.exec(location.hash);
     if (m) return m[1];
     if (location.hash === "" || location.hash === "#/") return "home";
     return null;   // 未知 hash（跳到內容連結 #main、Supabase 登入回傳等）：不改變目前頁面
@@ -1271,6 +1327,7 @@
     if (name === "xiang") renderXiang();
     if (name === "account") renderAccount();
     if (name === "poem") renderPoem();
+    if (name === "huangji") openHj();
     if (name === "home") poemStrip();
     if (name === "prefs" && refreshVersion) refreshVersion();
     if (!initial) {
@@ -1323,6 +1380,23 @@
     }, true);
     $("#btn-cast").addEventListener("click", doCast);
     $("#method-form").addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "radio") doCast(); });
+
+    // 皇極經世
+    $("#hj-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = parseInt($("#hj-year").value, 10), bc = $("input[name=hj-era][value=bc]").checked, er = $("#hj-err");
+      withHj(function () {
+        var ok = v > 0 && hjGo(bc ? -v : v);
+        er.hidden = ok; if (!ok) er.textContent = "請輸入公元前 67017 年到公元 62583 年之間的年份（沒有公元 0 年）。";
+      });
+    });
+    $("#hj-result").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-hjs],button[data-hjy]"); if (!b) return;
+      $("#hj-err").hidden = true;
+      if (b.hasAttribute("data-hjy")) { hjGo(+b.getAttribute("data-hjy")); $("#hj-result").scrollIntoView({ block: "start" }); return; }
+      var s = +b.getAttribute("data-hjs"); hjGo(s ? window.Huangji.shift(hj.year, s) : lunarYearNow());
+      var f = $('#hj-result [data-hjs="' + s + '"]'); if (f) f.focus();
+    });
 
     // 每日一詩
     $("#poem-prev").addEventListener("click", function () { poemMove(-1); });

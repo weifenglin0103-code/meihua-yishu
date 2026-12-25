@@ -6,10 +6,10 @@
  * 更新流程：新版安裝後「先等待」，頁面會顯示「有新版本」橫幅；使用者按「立即更新」時，
  * 頁面傳來 SKIP_WAITING 訊息，新版才接手並重新載入（不會在使用中途悄悄換掉畫面）。
  */
-var VERSION = "meihua-v22";
+var VERSION = "meihua-v23";
 var ASSETS = [
   "./", "index.html", "manifest.webmanifest", "css/style.css",
-  "js/config.js", "js/data-zhouyi.js", "js/data-meihua.js", "js/data-guaying.js", "js/data-baihua.js", "js/data-zi.js", "js/core.js", "js/lingqi.js", "js/data-lingqi.js", "js/data-lingqi-baihua.js", "js/heluo.js", "js/data-heluo.js", "js/ziwei.js", "js/data-ziwei.js", "js/data-ziwei-lun.js", "js/ziwei-ge.js", "js/data-shi.js", "js/shi.js", "js/app.js",
+  "js/config.js", "js/data-zhouyi.js", "js/data-meihua.js", "js/data-guaying.js", "js/data-baihua.js", "js/data-zi.js", "js/core.js", "js/lingqi.js", "js/data-lingqi.js", "js/data-lingqi-baihua.js", "js/heluo.js", "js/data-heluo.js", "js/ziwei.js", "js/data-ziwei.js", "js/data-ziwei-lun.js", "js/ziwei-ge.js", "js/data-shi.js", "js/shi.js", "js/huangji.js", "js/data-huangji.js", "js/app.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon.svg"
 ];
 
