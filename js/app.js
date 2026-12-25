@@ -706,18 +706,22 @@
 
   // ---------- 靈棋經占 ----------
   var lqState = { loading: false, failed: false, waiting: [] };
+  function loadScript(src, cb) {
+    var sc = document.createElement("script"); sc.src = src;
+    sc.onload = function () { cb(true); }; sc.onerror = function () { cb(false); };
+    document.head.appendChild(sc);
+  }
   function ensureLq(cb) {
-    if (window.LingqiData) { cb(true); return; }
+    if (window.LingqiData && (window.LingqiPlain || lqState.plainTried)) { cb(true); return; }
     if (lqState.failed) { cb(false); return; }
     lqState.waiting.push(cb);                                  // 載入中再次呼叫也會被通知（例如先顯示、再存檔）
     if (lqState.loading) return;
     lqState.loading = true;
     function done(ok) { lqState.loading = false; if (!ok) lqState.failed = true; var w = lqState.waiting; lqState.waiting = []; w.forEach(function (f) { f(ok); }); }
-    var sc = document.createElement("script");
-    sc.src = "js/data-lingqi.js";
-    sc.onload = function () { done(!!window.LingqiData); };
-    sc.onerror = function () { done(false); };
-    document.head.appendChild(sc);
+    loadScript("js/data-lingqi.js", function (ok) {
+      if (!ok || !window.LingqiData) { done(false); return; }
+      loadScript("js/data-lingqi-baihua.js", function () { lqState.plainTried = true; done(true); });   // 白話載入失敗也不影響原文
+    });
   }
   function lqNote(k, name, text) { return text ? '<p class="lq-note"><b>' + name + "</b>" + esc(text) + "</p>" : ""; }
   function lqSect(title, preview, body, open) {
@@ -741,20 +745,31 @@
       return '<p class="lq-poem">' + (e.poems.length > 1 ? "<b>" + (i ? "又曰" : "詩曰") + "：</b><br>" : "") + p.map(esc).join("<br>") + "</p>";
     }).join("");
     var order = D.ORDER.indexOf(div.code) + 1;
+    var pl = prefs.show.plain && window.LingqiPlain ? window.LingqiPlain[div.code] : null;
+    var TONE = { good: ["good", "▲ 偏吉"], mixed: ["warn", "● 吉凶互見"], bad: ["bad", "▼ 偏凶"] };
+    var tone = pl ? TONE[pl.tone] : null;
+    var plainBody = pl ?
+      "<p><strong>" + esc(pl.t) + "</strong></p><p>" + esc(pl.p) + "</p>" +
+      "<h3>建議</h3><p>" + esc(pl.tip) + "</p>" +
+      "<h3>各類事情（書中提到的）</h3><ul>" + pl.topics.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+      '<p class="muted">傾向是依書中的斷語整理，不是原書標示；古人各家判語常有出入，這裡取大意。白話為本程式撰寫的意譯，未經第二人校對，請以原文為準。</p>' : "";
     var html = '<section class="card conclusion" aria-labelledby="lq-title">' +
       '<div class="concl-top"><h2 id="lq-title" class="big" tabindex="-1">' + esc(e.name) + "</h2>" +
-      '<span class="badge lg">' + esc(lab) + "</span></div>" +
+      (tone ? '<span class="badge lg ' + tone[0] + '">' + tone[1] + "</span>" : "") +
+      '<span class="badge">' + esc(lab) + "</span></div>" +
       '<p class="sub2">' + (order && div.code !== "000" ? "第 " + order + " 卦 · " : "") + esc(e.aura || "") + "</p>" +
-      '<p class="oneline"><strong>' + esc(e.label || "吉凶未分，靜默自守") + "</strong></p>" +
-      '<blockquote class="lq-xiang"><b>象曰</b>：' + esc(e.xiang) + "</blockquote>" +
-      (e.sum ? "<p><b>綜合說明</b>：" + esc(e.sum) + "</p>" : "") +
+      '<p class="oneline"><strong>' + esc(pl ? pl.t : (e.label || "吉凶未分，靜默自守")) + "</strong></p>" +
+      '<blockquote class="lq-xiang"><b>象曰</b>（原文）：' + esc(e.xiang) + "</blockquote>" +
+      (e.sum && !pl ? "<p><b>綜合說明</b>：" + esc(e.sum) + "</p>" : "") +
       lqPieces(div.faces) +
       '<p class="muted meta">' + esc(question || "（未填事由）") + " · 靈棋經 · " + esc(fmtWhen(new Date(whenISO || Date.now()))) + "</p></section>" +
-      lqSect("各家注解（古文）", "顏、何、陳、劉四家",
+      (pl ? lqSect("白話解讀", previewText(pl.p, 16), plainBody, true) : "") +
+      lqSect("原文與各家注解（古文）", "象曰、顏何陳劉、綜合說明",
+        '<p class="lq-note"><b>象名</b>' + esc(e.label || "") + "</p>" + (e.sum ? '<p class="lq-note"><b>綜合</b>' + esc(e.sum) + "</p>" : "") +
         lqNote("yan", "顏曰", e.yan) + lqNote("he", "何曰", e.he) + lqNote("chen", "陳曰", e.chen) + lqNote("liu", "劉曰", e.liu) +
         '<p class="muted">顏＝顏幼明（晉）、何＝何承天（宋）、陳＝陳師凱（元）、劉＝劉基（明），依書中序跋所載注家整理。</p>') +
       lqSect("卦詩", previewText(e.poems[0].join(""), 14), poems) +
-      '<p class="muted">《靈棋經》為古代占書，作者舊題東方朔，多屬傳說；原文為古籍文言，此處不改寫、不評吉凶，請依事理自行判斷。僅供參考與娛樂。</p>';
+      '<p class="muted">《靈棋經》為古代占書，作者舊題東方朔，多屬傳說；僅供參考與娛樂，請依事理自行判斷。</p>';
     var box = $("#lq-result"); box.innerHTML = html;
     $("#lq-title").focus({ preventScroll: true });
     try { box.scrollIntoView({ block: "start", behavior: "auto" }); } catch (err) { /* 忽略 */ }

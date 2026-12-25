@@ -54,3 +54,26 @@ test("label 口語標示", () => {
   assert.strictEqual(L.label([4, 4, 0]), "四上四中");
   assert.strictEqual(L.label([0, 0, 0]), "十二棋全覆");
 });
+
+test("白話資料：125 卦齊全、欄位完整、傾向值合法", () => {
+  const P = require("../js/data-lingqi-baihua.js");
+  assert.deepStrictEqual(Object.keys(P).sort(), [...D.ORDER].sort());
+  for (const code of D.ORDER) {
+    const x = P[code];
+    assert.ok(["good", "mixed", "bad"].includes(x.tone), "傾向不合法：" + code);
+    assert.ok(x.t && x.t.length >= 6 && x.t.length <= 40, "一句話長度：" + code + " " + x.t);
+    assert.ok(x.p && x.p.length >= 30, "白話解說太短：" + code);
+    assert.ok(x.tip && x.tip.length >= 6, "建議缺：" + code);
+    assert.ok(Array.isArray(x.topics) && x.topics.length >= 1 && x.topics.every((s) => typeof s === "string" && s.length >= 4), "各類事情：" + code);
+    assert.notStrictEqual(x.p, D.ENTRIES[code].xiang, "白話不應等於原文：" + code);
+  }
+});
+
+test("白話傾向與書中明確斷語一致（抽查）", () => {
+  const P = require("../js/data-lingqi-baihua.js");
+  assert.strictEqual(P["111"].tone, "good");   // 大通：占事皆吉
+  assert.strictEqual(P["124"].tone, "bad");    // 小戒：占事皆不利
+  assert.strictEqual(P["444"].tone, "bad");    // 眾凶
+  assert.strictEqual(P["222"].tone, "good");   // 安泰：大吉
+  assert.strictEqual(P["000"].tone, "mixed");  // 純陰鏝：吉凶未分
+});
