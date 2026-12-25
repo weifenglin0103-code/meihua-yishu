@@ -179,6 +179,7 @@
         <li><button type="button" data-go="ziwei"><b>紫微斗數</b><span>排命盤、論十二宮、查格局</span></button></li>
         <li><button type="button" data-go="heluo"><b>河洛理數</b><span>生辰化成先天、後天卦，看大限流年</span></button></li>
         <li><button type="button" data-go="tieban"><b>鐵板神數</b><span>一萬兩千條文：由生辰起數，或用編號、關鍵字、題目查</span></button></li>
+        <li><button type="button" data-go="shaozi"><b>邵子神數</b><span>六千首短詩：由生日、時辰、大運直接查表</span></button></li>
       </ul>
       <h3>閱讀與查詢</h3>
       <ul class="morelist">
@@ -261,7 +262,7 @@
           <p><label class="chk"><input type="checkbox" id="tb-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
           <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
         </details>
-        <p><label class="chk"><input type="checkbox" id="tb-remember"> 記住生辰（與河洛理數、紫微斗數共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <p><label class="chk"><input type="checkbox" id="tb-remember"> 記住生辰（與其他生辰頁共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
         <button type="submit" class="primary">起數</button>
         <p class="error" id="tb-err" role="alert" hidden></p>
         </form>
@@ -273,6 +274,53 @@
       </div>
       <p><label class="chk"><input type="checkbox" id="tb-hide" checked> 不顯示談壽命、死亡的條文</label></p>
       <p class="muted">條文是古代命書的話，用語帶有當時的階級與性別觀念，也常斷言禍福。它不能預知你或家人的健康、壽命與財運，請當成古籍文字來讀。</p>
+    </section>
+
+    <!-- 分頁：邵子神數 -->
+    <section class="card view" id="view-shaozi" hidden>
+      <button type="button" class="back" data-go="more">‹ 術數</button>
+      <h2>邵子神數</h2>
+      <p class="muted">另一套條文書：六千一百四十四首短詩，分子到亥十二集，每集編號 111 到 888，只用 1 到 8 八個數字。書末附六十四張表，說明哪一格查什麼。可以輸入生辰直接查表，也可以用編號、關鍵字或題目瀏覽。</p>
+      <div class="seg" role="tablist" aria-label="邵子神數的查法">
+        <button type="button" role="tab" id="sz-t-q" aria-controls="sz-p-q" aria-selected="true">查條文</button>
+        <button type="button" role="tab" id="sz-t-b" aria-controls="sz-p-b" aria-selected="false" tabindex="-1">依生辰</button>
+        <button type="button" role="tab" id="sz-t-k" aria-controls="sz-p-k" aria-selected="false" tabindex="-1">依題目</button>
+      </div>
+      <div role="tabpanel" id="sz-p-q" aria-labelledby="sz-t-q">
+        <form id="sz-form">
+          <label class="field">編號或關鍵字<input type="search" id="sz-q" placeholder="例：子111、丹桂、青雲" autocomplete="off" enterkeyhint="search"></label>
+          <div class="row btnrow"><button type="submit" class="primary">查詢</button><button type="button" id="sz-rand">隨機一條</button></div>
+          <p class="error" id="sz-qerr" role="alert" hidden></p>
+        </form>
+        <div id="sz-result" aria-live="polite"></div>
+      </div>
+      <div role="tabpanel" id="sz-p-b" aria-labelledby="sz-t-b" hidden>
+        <form id="sz-bform">
+        <div class="row">
+          <label class="field">出生日期（西曆）<input type="date" id="sz-date" min="1900-01-01" max="2099-12-31" required></label>
+          <label class="field">出生時間<input type="time" id="sz-time" required></label>
+        </div>
+        <fieldset class="hl-sex"><legend>性別（男女查的表不同，大運順逆也不同）</legend>
+          <label><input type="radio" name="sz-sex" value="m" required> 男</label>
+          <label><input type="radio" name="sz-sex" value="f"> 女</label>
+        </fieldset>
+        <details class="lq-manual">
+          <summary>其他選項</summary>
+          <p><label class="chk"><input type="checkbox" id="sz-latezi" checked> 晚上 11 點後出生，日柱算隔天（各派不同，多數採用）</label></p>
+          <p class="muted">時間請填當地鐘面時間，以臺灣時區計算；臺灣歷年的日光節約時間會自動扣除。在其他時區出生，請先換算成臺灣時間。</p>
+        </details>
+        <p><label class="chk"><input type="checkbox" id="sz-remember"> 記住生辰（與其他生辰頁共用，只存在這台裝置，不會上傳，也不進歷史紀錄）</label></p>
+        <button type="submit" class="primary">查條文</button>
+        <p class="error" id="sz-err" role="alert" hidden></p>
+        </form>
+        <div id="sz-birth"></div>
+      </div>
+      <div role="tabpanel" id="sz-p-k" aria-labelledby="sz-t-k" hidden>
+        <label class="field">題目<select id="sz-cat"></select></label>
+        <div id="sz-topics"></div>
+      </div>
+      <p><label class="chk"><input type="checkbox" id="sz-hide" checked> 不顯示談壽命、剋親的條文</label></p>
+      <p class="muted">「石皮」就是「破」字拆開；「帶破」指身上或運勢有缺損。條文是古代命書的話，用語帶有當時的階級與性別觀念，也常斷言禍福。它不能預知你或家人的健康、壽命與財運，請當成古籍文字來讀。</p>
     </section>
 
     <div class="view" id="view-home">
@@ -360,6 +408,7 @@
           <dt>河洛理數</dt><dd>《康節說易全書‧河洛真數》（舊題陳摶、邵雍，陳明點校）</dd>
           <dt>紫微斗數</dt><dd>《康節說易全書‧紫微斗數》所收《紫微斗數全書》（舊題陳摶，陳明點校）</dd>
           <dt>鐵板神數</dt><dd>《康節說易全書·鐵板神數》（舊題邵雍撰，陳明點校，學林出版社）</dd>
+          <dt>邵子神數</dt><dd>《康節說易全書·邵子神數》（舊題邵雍撰，陳明點校，學林出版社）；錯字經本程式校改，附原印字</dd>
           <dt>皇極經世</dt><dd>《康節說易全書·皇極經世書》（邵雍撰，四庫全書本）</dd>
           <dt>每日一詩</dt><dd>《伊川擊壤集》（維基文庫本，對校《康節說易全書》本）</dd>
         </dl>

@@ -930,18 +930,18 @@
     $("#hl-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
     fillBirth(readBirth());
   }
-  // 生辰記憶：河洛理數、紫微斗數、鐵板神數的表單共用同一筆（o = null 表示忘記）
+  // 生辰記憶：河洛理數、紫微斗數、鐵板神數、邵子神數的表單共用同一筆（o = null 表示忘記）
   function readBirth() { try { return JSON.parse(localStorage.getItem(HL_KEY) || "null"); } catch (e) { return null; } }
   function keepBirth(o) {
     try {
       if (o) { var old = readBirth() || {}; if (!o.m && old.m) o.m = old.m; localStorage.setItem(HL_KEY, JSON.stringify(o)); }
       else localStorage.removeItem(HL_KEY);
     } catch (e) { /* 無法存取時略過 */ }
-    if (o) fillBirth(o); else $$("#hl-remember, #zw-remember, #tb-remember").forEach(function (x) { x.checked = false; });
+    if (o) fillBirth(o); else $$("#hl-remember, #zw-remember, #tb-remember, #sz-remember").forEach(function (x) { x.checked = false; });
   }
   function fillBirth(o) {
     if (!o || !o.d) return;
-    ["hl", "zw", "tb"].forEach(function (k) {
+    ["hl", "zw", "tb", "sz"].forEach(function (k) {
       $("#" + k + "-date").value = o.d; $("#" + k + "-time").value = o.t; $("#" + k + "-latezi").checked = o.z !== false; $("#" + k + "-remember").checked = true;
       var r = $('input[name="' + k + '-sex"][value="' + (o.s === "f" ? "f" : "m") + '"]'); if (r) r.checked = true;
     });
@@ -1419,16 +1419,150 @@
     });
   }
 
+  // ---------- 邵子神數 ----------
+  var sz = { list: null, res: null, b: null, fam: {}, age: 0 };
+  var SZ_LUCK = [["順利", [17, 44]], ["不順", [18, 45]], ["先順後不順", [19]], ["先不順後順", [46]]], SZ_LUCKF = [["女命・順利", [47]], ["女命・不順", [48]], ["女命・先順後不順", [49]], ["女命・先不順後順", [50]]];
+  function withSz(cb) {
+    lazy("Shaozi", "js/shaozi.js", function () { lazy("ShaoziData", "js/data-shaozi.js", function () {
+      if (!window.Shaozi || !window.ShaoziData) { $("#sz-result").innerHTML = '<p class="error">條文載入失敗，請檢查網路後再試一次。</p>'; return; }
+      if (!sz.list) sz.list = window.ShaoziData.V.split("\n").map(function (s, i) { var m = /^([^!~]*)(!?)(?:~(.*))?$/.exec(s); return { i: i, t: m[1], x: !!m[2], d: m[3] || "" }; });
+      cb();
+    }); });
+  }
+  function szHide() { return $("#sz-hide").checked; }
+  // 校改前書中所印的字
+  function szOrig(v) {
+    if (!v.d) return ""; if (v.d.charAt(0) === "=") return v.d.slice(1);
+    var a = v.t.split(""); v.d.replace(/(\d+)(\D)/g, function (_, p, c) { a[+p] = c; return ""; }); return a.join("");
+  }
+  function szItem(i, lab, cls) {
+    var v = sz.list[i], f = window.Shaozi.info(i);
+    return "<li" + (cls ? ' class="' + cls + '"' : "") + '><button type="button" class="hj-y" data-sz="' + i + '"><b>' + (lab ? esc(lab) + "　" : "") + f.name + "</b><span>" + (v.x && szHide() ? "（談壽命或剋親的條文，已隱藏）" : esc(v.t)) + "</span></button></li>";
+  }
+  function szUl(a) { return '<ul class="hj-list">' + a.join("") + "</ul>"; }
+  function szTopicOf(f) { return window.ShaoziData.K.filter(function (k) { return k[0] === f.shu && f.row >= k[1] && f.row <= k[2]; })[0]; }
+  function szMore(items, id, max) {
+    var a = items.slice(0, max);
+    return szUl(a.map(function (i) { return szItem(i); })) + (items.length > a.length ? '<button type="button" data-szmore="' + id + '" data-szn="' + a.length + '">再顯示 ' + Math.min(48, items.length - a.length) + " 條（共 " + items.length + " 條）</button>" : "");
+  }
+  function szShow(i) {
+    var Z = window.Shaozi, v = sz.list[i], f = Z.info(i), k = szTopicOf(f), hid = v.x && szHide(), same = [];
+    for (var c = 0; c < 12; c++) { var n = Z.at(f.shu, f.row, c); if (n !== i) same.push(szItem(n)); }
+    sz.res = { i: i };
+    $("#sz-result").innerHTML = '<div class="tb-one"><p class="muted">' + f.name + "　書中編號 " + f.book + "　書頁 " + f.page + "</p>" +
+      '<p class="tb-text">' + (hid ? "這一條談壽命或剋親，依設定不顯示。" : esc(v.t)) + "</p>" + (v.d && !hid ? '<p class="muted">有校改，書中印作：' + esc(szOrig(v)) + "</p>" : "") + "<p>題目：" + esc(k[4]) + "（第" + cnBig(f.shu) + "數第" + cnBig(f.row) + "列）</p></div>" +
+      '<div class="row hj-step"><button type="button" data-szs="-1"' + (i < 1 ? " disabled" : "") + '>上一條</button><button type="button" data-szs="1"' + (i >= Z.TOTAL - 1 ? " disabled" : "") + ">下一條</button>" + (hid ? "" : '<button type="button" data-szcopy="' + i + '">複製</button>') + "</div>" +
+      '<details class="hl-src"><summary>同一列的其他十一條</summary><p class="muted">十二集同一位置的條文是一組，查的人從中對出合的一條。</p>' + szUl(same) + "</details>";
+  }
+  function szSearch(q) {
+    var er = $("#sz-qerr"), s = q.replace(/[\s，。、]/g, ""); er.hidden = true;
+    if (!s) return;
+    var n = window.Shaozi.parse(s);
+    if (n >= 0) { szShow(n); return; }
+    if (/\d/.test(s)) { er.textContent = "編號是集名加三位數，每一位都是 1 到 8，例如「子111」；也可以輸入書中的四位數，例如「1111」。"; er.hidden = false; return; }
+    var all = sz.list.filter(function (v) { return v.t.replace(/[，。]/g, "").indexOf(s) >= 0; }), r = all.filter(function (v) { return !(v.x && szHide()); }).map(function (v) { return v.i; }), hid = all.length - r.length;
+    sz.res = { items: r, q: q };
+    $("#sz-result").innerHTML = "<h4>「" + esc(q.trim()) + "」共 " + r.length + " 條</h4>" + (r.length ? "<div>" + szMore(r, "q", 24) + "</div>" : hid ? "" : "<p>沒有找到。條文是繁體字，可以改用較短的詞，例如「丹桂」「青雲」。</p>") + (hid ? '<p class="muted">另有 ' + hid + " 條談壽命或剋親，依設定未顯示。</p>" : "");
+  }
+  function openSz() {
+    withSz(function () {
+      if (!$("#sz-cat").options.length) {
+        var cs = []; window.ShaoziData.K.forEach(function (k) { if (cs.indexOf(k[3]) < 0) cs.push(k[3]); });
+        $("#sz-cat").innerHTML = cs.map(function (c) { return "<option>" + c + "</option>"; }).join("");
+        szTopics();
+      }
+      if (!sz.res) { var d = Math.floor(Date.now() / 86400000) * 2657 % 6144; while (sz.list[d].x) d = (d + 1) % 6144; szShow(d); }
+    });
+  }
+  function szKitems(j) {
+    var k = window.ShaoziData.K[j], a = [];
+    for (var r = k[1]; r <= k[2]; r++) for (var c = 0; c < 12; c++) a.push(window.Shaozi.at(k[0], r, c));
+    return a.filter(function (i) { return !(sz.list[i].x && szHide()); });
+  }
+  function szTopics() {
+    var c = $("#sz-cat").value;
+    $("#sz-topics").innerHTML = window.ShaoziData.K.map(function (k, j) { return [k, j]; }).filter(function (x) { return x[0][3] === c; }).map(function (x) {
+      var k = x[0]; return '<details class="hl-src" data-szk="' + x[1] + '"><summary>' + esc(k[4]) + "（第" + cnBig(k[0]) + "數，" + (k[2] - k[1] + 1) * 12 + " 條）</summary><div></div></details>";
+    }).join("");
+    $$("#sz-topics details").forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) { var j = +d.getAttribute("data-szk"), k = window.ShaoziData.K[j], r = szKitems(j), h = (k[2] - k[1] + 1) * 12 - r.length; d.lastElementChild.innerHTML = szMore(r, "k" + j, 24); if (h) d.insertAdjacentHTML("beforeend", '<p class="muted">另有 ' + h + " 條談壽命或剋親，依設定未顯示。</p>"); } }, { once: true }); });
+  }
+  function doSz() {
+    var b = birthForm("sz"); if (!b) return;
+    withSz(function () {
+      var q = b.p8, late = $("#sz-latezi").checked, C = window.MeihuaCore, lu = C.lunarInfo(new Date(Date.UTC(q.year, q.month - 1, q.day + (q.hour === 23 && late ? 1 : 0), 4)));
+      sz.b = { b: b, lu: lu }; sz.age = Math.max(1, lunarYearNow() - lu.year + 1); sz.fam = {}; renderSz();
+    });
+  }
+  // 某題中由鑰匙（時、月、日、年支）定出的條文
+  function szByKey(key, col, male) {
+    var Z = window.Shaozi, out = [];
+    window.ShaoziData.K.forEach(function (k) {
+      if (k[5] !== key || (k[6] === "f" && male) || (k[6] === "m" && !male)) return;
+      for (var r = k[1]; r <= k[2]; r++) out.push(szItem(Z.at(k[0], r, col), k[4]));
+    });
+    return out;
+  }
+  function renderSz(stay) {
+    var Z = window.Shaozi, x = sz.b, b = x.b, lu = x.lu, p = b.ch.pillars, male = b.male, br = function (gz) { return Z.B.indexOf(gz[1]); }, hb = br(p.hour), ke = Z.keOf(b.p8.hour, b.p8.minute), KN = "一二三四五六七八";
+    var dc = Z.dayCell(lu.month, lu.day, lu.isLeap), dh = Z.dayHour(p.day[0], hb), lk = Z.luck(b.when, male, p), y = Math.floor(lk.start), mo = Math.floor((lk.start - y) * 12);
+    var now = (Date.now() - b.when) / 31556952000, keys = Z.keCells(hb, male).map(function (c) { var i = Z.at(c[0], c[1], c[2]), m = Z.keIn(sz.list[i].t); return szItem(i, m === ke ? "約合你的出生分鐘" : "", m === ke ? "sz-hit" : ""); });
+    var lunar = lu.ganzhi + "年" + (lu.isLeap ? "閏" : "") + (lu.month === 1 ? "正" : cnNum(lu.month)) + "月" + (lu.day <= 10 ? "初" : "") + cnNum(lu.day);
+    $("#sz-birth").innerHTML = '<h3 id="sz-title" tabindex="-1">八字：' + ["year", "month", "day", "hour"].map(function (k) { return p[k]; }).join("　") + '</h3><p class="muted">農曆' + lunar + "，" + p.hour[1] + "時約第" + KN[ke - 1] + "刻。" + (b.note || "") + "</p>" +
+      lqSect("生日", "書中把一年的每一天（含閏月）都寫成一條", "<p>這一條只是把你填的農曆生日寫成詩句，用來示範書中怎麼查，不是推算出來的。</p>" + szUl([szItem(Z.at(dc.n, dc.row, dc.col), "農曆" + lunar)]), true) +
+      lqSect("時刻", p.hour[1] + "時的" + keys.length + "條，用來「考刻」", "<p>同一個時辰再分成幾刻，每刻一條，寫明家人的五行與人數。古人拿已知的家庭情況來對，哪一條合，就定為哪一刻。一刻十五分鐘；標示的一條是依你填的分鐘換算，只供參考。</p>" + szUl(keys), false) +
+      lqSect("時辰、生月、生日、生年", "由地支直接定出的條文", "<p>一個時辰有十幾條，說的是十幾種不同的人：有出家的，也有當武將的，彼此矛盾。書中沒有寫哪一條才算數，請不要把每一條都當成在說你。</p><h4>日干配時辰（" + p.day[0] + "日" + p.hour + "）</h4>" + szUl([szItem(Z.at(dh[0], dh[1], dh[2]), "功名")]) + "<h4>時辰（" + p.hour[1] + "時）</h4>" + szUl(szByKey("h", hb, male)) + "<h4>生月（" + p.month[1] + "月，以節氣分月）</h4>" + szUl(szByKey("m", br(p.month), male)) + "<h4>生日、生年地支（" + p.day[1] + "日、" + p.year[1] + "年）</h4>" + szUl(szByKey("d", br(p.day), male).concat(szByKey("y", br(p.year), male))), false) +
+      lqSect("大運", (lk.forward ? "順" : "逆") + "排，約 " + y + " 歲" + (mo ? " " + mo + " 個月" : "") + "起運", '<p>書中每一步運都有「順利、不順、先順後不順、先不順後順」幾種條文，卻沒有寫怎麼選。這裡全部列出，請當作古人對好運壞運的描寫來讀，不要當成預告。起運歲數用一般八字的算法（三天折一年），書中沒有另寫。</p>' +
+        lk.list.map(function (g) { var a = Math.floor(g.from), on = now >= g.from && now < g.from + 10; return '<details class="hl-src"' + (on ? " open" : "") + "><summary>" + g.gz + "運　約 " + a + "–" + (a + 9) + " 足歲" + (on ? "（現在）" : "") + "</summary>" + szUl((male ? SZ_LUCK : SZ_LUCK.concat(SZ_LUCKF)).reduce(function (o, s) { return o.concat(s[1].map(function (n) { return szItem(Z.gzAt(n, g.gz), s[0]); })); }, [])) + "</details>"; }).join(""), false) +
+      lqSect("流年", "十三到八十四歲，每兩歲一格", '<label class="field">虛歲<select id="sz-age">' + szAgeOpts() + '</select></label><div id="sz-ages">' + szAges() + "</div>", false) +
+      lqSect("家人生肖（選填）", "填了才查得到的條文", "<p>書中關於父母、配偶的條文，要先知道對方的生肖才能對出位置。所以條文「說中」生肖並不稀奇，是你先告訴它的。這裡填的不會儲存。</p>" + '<div class="row">' + [["fa", "父親"], ["mo", "母親"], ["sp", male ? "妻子" : "丈夫"]].map(function (f) { return '<label class="field">' + f[1] + '<select data-szf="' + f[0] + '"><option value="">未填</option>' + Z.ANIMAL.split("").map(function (a, i) { return '<option value="' + i + '"' + (sz.fam[f[0]] === i ? " selected" : "") + ">" + a + "</option>"; }).join("") + "</select></label>"; }).join("") + '</div><div id="sz-fam" aria-live="polite">' + szFam() + "</div>", false) +
+      lqSect("這樣算到哪裡為止", "書中有寫的與沒寫的", "<ul><li>書中寫明的：坤集「邵氏易學神數鑰匙」的六十四張表，每張表用什麼查，由表的題目與條文自己的字句可以逐列對出。例如生日表七百二十格，條文自己寫的日期都與位置相合。</li><li>書中沒寫明的：同一格有好幾種可能（運好或運壞、父母存或亡）時，該選哪一條。歷來靠「考刻」與口傳，這裡不替你選。</li><li>印本錯字很多，本程式依文意和表格位置校改了 " + sz.list.filter(function (v) { return v.d; }).length + " 條，改過的都附上書中原印的字；仍可能有沒改到或改錯的。</li></ul>", false);
+    $("#sz-age").addEventListener("change", function (e) { sz.age = +e.target.value; $("#sz-ages").innerHTML = szAges(); });
+    $$("#sz-birth [data-szf]").forEach(function (s) { s.addEventListener("change", function () { sz.fam[s.getAttribute("data-szf")] = s.value === "" ? undefined : +s.value; $("#sz-fam").innerHTML = szFam(); }); });
+    if (stay) return;
+    $("#sz-title").focus({ preventScroll: true }); $("#sz-birth").scrollIntoView({ block: "start" });
+  }
+  function szAgeOpts() { var o = "", a = Math.min(84, Math.max(13, sz.age)); sz.age = a; for (var i = 13; i <= 84; i++) o += '<option value="' + i + '"' + (i === a ? " selected" : "") + ">" + i + " 歲</option>"; return o; }
+  function szAges() { var Z = window.Shaozi, c = Z.ageCell(sz.age); return szUl([szItem(Z.at(17, c[0], c[1]), "順利"), szItem(Z.at(18, c[0], c[1]), "不順")]) + '<p class="muted">同一歲數有好壞兩條，書中沒有寫怎麼選。</p>'; }
+  function szFam() {
+    var Z = window.Shaozi, f = sz.fam, h = "", male = sz.b.b.male, r;
+    if (f.fa !== undefined && f.mo !== undefined) {
+      var hi = f.mo > 5 ? 1 : 0, row = f.mo % 6 + 1, one = function (n, l) { return szItem(Z.at(n + hi, row, f.fa), l); };
+      h += "<h4>父屬" + Z.ANIMAL[f.fa] + "、母屬" + Z.ANIMAL[f.mo] + "</h4>" + szUl([one(3, "父母生肖"), one(35, "父母生肖（另一組）")].concat(szHide() ? [] : [one(6, "父在、母先亡"), one(8, "母在、父先亡"), one(10, "父母俱亡")]));
+    } else if (f.fa !== undefined || f.mo !== undefined) h += '<p class="muted">父母兩人的生肖都填，才能查到條文。</p>';
+    if (f.sp !== undefined) {
+      var L = [];
+      if (male) { for (r = 2; r <= 8; r++) L.push(szItem(Z.at(5, r, f.sp), "第" + "二三四五六七八"[r - 2] + "刻")); h += "<h4>妻屬" + Z.ANIMAL[f.sp] + "：依時刻</h4>" + szUl(L); L = []; for (r = 1; r <= 8; r++) L.push(szItem(Z.at(14, r, f.sp), "子" + "一二三四五六七八"[r - 1] + "人")); h += "<h4>妻屬" + Z.ANIMAL[f.sp] + "：依子數</h4>" + szUl(L); }
+      else { for (r = 1; r <= 7; r++) L.push(szItem(Z.at(22, r, f.sp), "第" + "二三四五六七八"[r - 1] + "刻")); h += "<h4>夫屬" + Z.ANIMAL[f.sp] + "：依時刻</h4>" + szUl(L); }
+    }
+    return h;
+  }
+  function initSz() {
+    initTabs(["sz-t-q", "sz-t-b", "sz-t-k"]);
+    $("#sz-form").addEventListener("submit", function (e) { e.preventDefault(); withSz(function () { szSearch($("#sz-q").value); }); });
+    $("#sz-rand").addEventListener("click", function () { withSz(function () { var n; do { n = Math.floor(Math.random() * 6144); } while (sz.list[n].x && szHide()); szShow(n); }); });
+    $("#sz-bform").addEventListener("submit", function (e) { e.preventDefault(); doSz(); });
+    $("#sz-remember").addEventListener("change", function (e) { if (!e.target.checked) keepBirth(null); });
+    $("#sz-cat").addEventListener("change", szTopics);
+    $("#sz-hide").addEventListener("change", function () { withSz(function () { if (sz.res && sz.res.i !== undefined) szShow(sz.res.i); else if (sz.res) szSearch(sz.res.q); szTopics(); if (sz.b) { var o = $$("#sz-birth details").map(function (d) { return d.open; }); renderSz(true); $$("#sz-birth details").forEach(function (d, i) { d.open = !!o[i]; }); } }); });
+    $("#view-shaozi").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-sz],[data-szs],[data-szmore],[data-szcopy]"); if (!b) return;
+      if (b.hasAttribute("data-sz")) { $("#sz-t-q").click(); szShow(+b.getAttribute("data-sz")); $("#sz-result").scrollIntoView({ block: "start" }); }
+      else if (b.hasAttribute("data-szs")) { var s = b.getAttribute("data-szs"); szShow(sz.res.i + +s); var f = $('#sz-result [data-szs="' + s + '"]'); if (f && !f.disabled) f.focus(); }
+      else if (b.hasAttribute("data-szcopy")) { var i = +b.getAttribute("data-szcopy"); copyText("《邵子神數》" + window.Shaozi.info(i).name + "：" + sz.list[i].t); }
+      else { var id = b.getAttribute("data-szmore"); b.parentNode.innerHTML = szMore(id === "q" ? sz.res.items : szKitems(+id.slice(1)), id, +b.getAttribute("data-szn") + 48); }
+    });
+  }
+
   // ---------- 事件綁定 ----------
   // ---------- 分頁（一次只顯示一頁；用網址 # 記錄，瀏覽器的返回鍵可用）----------
   var refreshVersion = null;   // 由 initPwa 設定：重新讀取「目前版本」
-  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "poem", "huangji", "tieban", "more", "prefs", "account"];
+  var VIEWS = ["home", "history", "xiang", "lingqi", "heluo", "ziwei", "poem", "huangji", "tieban", "shaozi", "more", "prefs", "account"];
   var currentView = "home";
   // 子頁屬於哪個主分頁（底部選單要亮起哪一個）
-  var TAB_OF = { xiang: "more", lingqi: "more", heluo: "more", ziwei: "more", poem: "more", huangji: "more", tieban: "more", account: "prefs" };
-  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", huangji: "皇極經世・梅花易數排盤", tieban: "鐵板神數・梅花易數排盤", more: "術數・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
+  var TAB_OF = { xiang: "more", lingqi: "more", heluo: "more", ziwei: "more", poem: "more", huangji: "more", tieban: "more", shaozi: "more", account: "prefs" };
+  var VIEW_TITLES = { home: "梅花易數排盤", history: "歷史紀錄・梅花易數排盤", xiang: "類象查詢・梅花易數排盤", lingqi: "靈棋經占・梅花易數排盤", heluo: "河洛理數・梅花易數排盤", ziwei: "紫微斗數・梅花易數排盤", poem: "每日一詩・梅花易數排盤", huangji: "皇極經世・梅花易數排盤", tieban: "鐵板神數・梅花易數排盤", shaozi: "邵子神數・梅花易數排盤", more: "術數・梅花易數排盤", prefs: "設定・梅花易數排盤", account: "帳號・梅花易數排盤" };
   function routeFromHash() {
-    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|poem|huangji|tieban|more|prefs|account)$/.exec(location.hash);
+    var m = /^#\/(history|xiang|lingqi|heluo|ziwei|poem|huangji|tieban|shaozi|more|prefs|account)$/.exec(location.hash);
     if (m) return m[1];
     if (location.hash === "" || location.hash === "#/") return "home";
     return null;   // 未知 hash（跳到內容連結 #main、Supabase 登入回傳等）：不改變目前頁面
@@ -1448,6 +1582,7 @@
     if (name === "poem") renderPoem();
     if (name === "huangji") openHj();
     if (name === "tieban") openTb();
+    if (name === "shaozi") openSz();
     if (name === "home") poemStrip();
     if (name === "prefs" && refreshVersion) refreshVersion();
     if (!initial) {
@@ -1502,6 +1637,7 @@
     $("#method-form").addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "radio") doCast(); });
 
     initTb();
+    initSz();
     // 皇極經世
     $("#hj-form").addEventListener("submit", function (e) {
       e.preventDefault();
